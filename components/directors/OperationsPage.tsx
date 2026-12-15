@@ -1,14 +1,15 @@
 "use client";
-import { ArrowDownUp, ArrowUpRight, Bot, ChevronRight, MapPinned, Search } from "lucide-react";
+import { ArrowDownUp, ArrowUpRight, ChevronRight, MapPinned, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Area, ComposedChart, Line, Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AgentPanel, useLastRun } from "@/components/directors/AgentPanel";
 import { CapacityPlanner } from "@/components/directors/CapacityPlanner";
 import { DieselPanel, LateLoads, ReturnPlan, UnitLink } from "@/components/directors/DispatchPanels";
 import { Page } from "@/components/layout/AppShell";
 import { Sparkline, StatusBadge, statusColorVar } from "@/components/shared/bits";
+import { useCompact } from "@/components/shared/useCompact";
 import { ExceptionRow } from "@/components/shared/ExceptionRow";
 import { Button, Card, SectionTitle, Sheet, Skeleton, Tag } from "@/components/ui";
 import { config, directorBySlug, type AgentConfig } from "@/lib/config";
@@ -90,7 +91,7 @@ function DeadheadTab({ d }: { d: Dashboard }) {
             return (
               <button key={h.hubId} type="button" onClick={() => setFocus(focus === h.hubId ? "" : h.hubId)}
                 aria-pressed={focus === h.hubId}
-                className={cn("grid w-full grid-cols-[65px_1fr_44px_72px_12px] items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-panel-2", focus === h.hubId && "bg-accent-soft")}>
+                className={cn("grid min-h-11 w-full grid-cols-[70px_1fr_44px_72px_12px] items-center gap-1 rounded-md px-1 py-2 text-left text-[13px] lg:min-h-0 lg:gap-2 lg:px-2 lg:text-xs transition-colors hover:bg-panel-2", focus === h.hubId && "bg-accent-soft")}>
                 <span className="font-medium">{h.hub}</span>
                 <span className="relative h-2 rounded bg-line/60">
                   <span className={cn(styles.bar, "absolute inset-y-0 left-0 rounded")} style={{ animationDelay: `${index * 45}ms`, width: `${100 * h.deadhead / upper}%`, background: status === "on_target" ? "var(--s1)" : statusColorVar(status) }} />
@@ -102,7 +103,7 @@ function DeadheadTab({ d }: { d: Dashboard }) {
               </button>
             );
           })}
-          <p className="mt-2 px-2 text-[11px] text-muted">Marker at {pct(k.deadhead.target)} · Select a hub to compare trends and filter lanes.</p>
+          <p className="mt-2 px-2 text-xs text-muted">Marker at {pct(k.deadhead.target)} · Select a hub to compare trends and filter lanes.</p>
         </div>
       </div>
       <div>
@@ -110,7 +111,8 @@ function DeadheadTab({ d }: { d: Dashboard }) {
           <h3 className="text-sm font-semibold">{active ? `${active.hub} lanes` : "Top 10 lanes by empty miles"}</h3>
           {active && <Button size="sm" variant="ghost" onClick={() => setFocus("")}>Show fleet</Button>}
         </div>
-        <div className="overflow-x-auto rounded-lg border border-line">
+        <div className="lg:hidden"><LaneList key={focus} lanes={lanes} onOpen={setOpen} /></div>
+        <div className="hidden overflow-x-auto rounded-lg border border-line lg:block">
           <table className="w-full text-[13px]">
             <thead className="bg-panel-2"><tr>
               <th className={th}>Lane</th><th className={cn(th, "text-right")}>Loads</th><th className={cn(th, "text-right")}>Empty miles</th><th className={cn(th, "text-right")}>Deadhead</th>
@@ -134,13 +136,23 @@ function DeadheadTab({ d }: { d: Dashboard }) {
 
 function CostTab({ d }: { d: Dashboard }) {
   const { mtd, last } = d.cost;
+  const compact = useCompact();
   const data = [{ name: "Month to date", ...mtd.perMile, total: mtd.cpm }, { name: "Last month", ...last.perMile, total: last.cpm }];
   const colors = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"];
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div>
         <h3 className="mb-2 text-sm font-semibold">Cost per mile · {d.cost.mtdLabel}</h3>
-        <div className="h-48">
+        {compact ? <div className="space-y-3">
+          {data.map((row) => (
+            <div key={row.name}>
+              <div className="mb-1 flex items-center justify-between text-[13px]"><span>{row.name}</span><span className="font-semibold">{usd(row.total, 2)}</span></div>
+              <div className="flex h-4 gap-px overflow-hidden rounded">
+                {COST_CATEGORIES.map((key, i) => <div key={key} className={styles.bar} style={{ background: colors[i], width: `${100 * row[key] / 2.2}%` }} />)}
+              </div>
+            </div>
+          ))}
+        </div> : <div className="h-48">
           <ResponsiveContainer>
             <BarChart data={data} layout="vertical" margin={{ top: 16, right: 56, bottom: 0, left: 0 }} barCategoryGap={18}>
               <CartesianGrid stroke="var(--grid)" horizontal={false} />
@@ -156,32 +168,44 @@ function CostTab({ d }: { d: Dashboard }) {
               ))}
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </div>}
       </div>
       <div className="overflow-x-auto rounded-lg border border-line self-start">
-        <table data-testid="cost-table" className="w-full text-[13px]">
-          <thead className="bg-panel-2"><tr><th className={th}>Per mile</th><th className={cn(th, "text-right")}>Month to date</th><th className={cn(th, "text-right")}>Last month</th><th className={cn(th, "text-right")}>Change</th></tr></thead>
+        <table data-testid="cost-table" className={cn(styles.costs, "w-full text-[13px]")}>
+          <thead className="bg-panel-2"><tr><th className={th}>Per mile</th><th className={cn(th, "text-right")}>{compact ? "MTD" : "Month to date"}</th><th className={cn(th, "text-right")}>{compact ? "Prior" : "Last month"}</th><th className={cn(th, "text-right")}>{compact ? "Δ" : "Change"}</th></tr></thead>
           <tbody>
-            {COST_CATEGORIES.map((c) => { const dv = mtd.perMile[c] - last.perMile[c]; return (
-              <tr key={c} className="border-t border-line"><td className={cn(td, "font-medium text-ink")}>{COST_LABELS[c]}</td><td className={cn(td, "text-right")}>${mtd.perMile[c].toFixed(3)}</td><td className={cn(td, "text-right")}>${last.perMile[c].toFixed(3)}</td><td className={cn(td, "text-right")}>{cents(dv)}</td></tr>); })}
+            {COST_CATEGORIES.map((c, i) => { const dv = mtd.perMile[c] - last.perMile[c]; return (
+              <tr key={c} className="border-t border-line"><td className={cn(td, "font-medium text-ink")}>{compact && <span className="mr-1.5 inline-block size-1.5 rounded-sm" style={{ background: colors[i] }} />}{COST_LABELS[c]}</td><td className={cn(td, "text-right")}>${mtd.perMile[c].toFixed(3)}</td><td className={cn(td, "text-right")}>${last.perMile[c].toFixed(3)}</td><td className={cn(td, "text-right")}>{cents(dv)}</td></tr>); })}
             <tr className="border-t border-line-strong bg-panel-2 font-semibold text-ink"><td className={td}>Total</td><td className={cn(td, "text-right")}>${mtd.cpm.toFixed(2)}</td><td className={cn(td, "text-right")}>${last.cpm.toFixed(2)}</td><td className={cn(td, "text-right")}>{cents(mtd.cpm - last.cpm)}</td></tr>
           </tbody>
         </table>
         <p className="border-t border-line px-3 py-2 text-[11px] text-muted">{num(mtd.miles)} miles month to date · Prior month {d.cost.lastLabel}.</p>
       </div>
-      <div className="xl:col-span-2"><DieselPanel mtd={mtd} /></div>
+      <div className="max-lg:order-first xl:col-span-2"><DieselPanel mtd={mtd} /></div>
     </div>
   );
 }
 
 function OnTimeTab({ d }: { d: Dashboard }) {
+  const compact = useCompact();
   const { data: tiers } = useData("ontime-tier", loadOnTimeByTier);
   const hubs = d.onTime.hubs.map((h) => ({ ...h, status: kpiStatus("onTime", h.onTime) }));
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div>
         <h3 className="mb-2 text-sm font-semibold">On-time deliveries by hub · {d.weekLabel}</h3>
-        <div className="h-60">
+        {compact ? <div className="divide-y divide-line">
+          {hubs.map((h) => (
+            <div key={h.hubId} className="grid grid-cols-[80px_1fr_52px] items-center gap-3 py-3 text-sm">
+              <span>{h.hub}</span>
+              <div className="relative h-2 rounded bg-line/70">
+                <span className={cn(styles.bar, "absolute inset-y-0 left-0 rounded")} style={{ width: `${Math.max(0, (h.onTime - 90) * 10)}%`, background: h.status === "on_target" ? "var(--s1)" : statusColorVar(h.status) }} />
+                <span className="absolute -inset-y-1 w-px bg-ink" style={{ left: `${(k.onTime.target - 90) * 10}%` }} />
+              </div>
+              <span className="text-right font-semibold">{pct(h.onTime)}</span>
+            </div>
+          ))}
+        </div> : <div className="h-60">
           <ResponsiveContainer>
             <BarChart data={hubs} margin={{ top: 18, right: 8, bottom: 0, left: -14 }}>
               <CartesianGrid stroke="var(--grid)" vertical={false} />
@@ -195,22 +219,22 @@ function OnTimeTab({ d }: { d: Dashboard }) {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
-        </div>
-        <p className="text-[11px] text-muted">Axis starts at 90% · Dashed line marks the {pct(k.onTime.target)} target.</p>
+        </div>}
+        <p className="text-xs text-muted">Axis starts at 90% · Target {pct(k.onTime.target)}.</p>
       </div>
       <div>
         <h3 className="mb-2 text-sm font-semibold">By customer tier</h3>
-        <div className="space-y-3">
+        <div className="divide-y divide-line md:space-y-3 md:divide-y-0">
           {tiers ? tiers.map((t) => (
-            <div key={t.tier} className="rounded-xl border border-line p-4">
-              <div className="flex items-center justify-between"><span className="text-sm font-medium text-ink-2">{t.tier}</span><StatusBadge status={kpiStatus("onTime", t.onTime)} /></div>
-              <div className="mt-1 text-2xl font-semibold text-ink">{pct(t.onTime)}</div>
+            <div key={t.tier} className="py-3 max-md:grid max-md:grid-cols-[1fr_auto] md:rounded-xl md:border md:border-line md:p-4">
+              <div className="flex items-center gap-2 md:justify-between"><span className="text-sm font-medium text-ink-2">{t.tier}</span><StatusBadge status={kpiStatus("onTime", t.onTime)} /></div>
+              <div className="text-base font-semibold text-ink md:mt-1 md:text-2xl">{pct(t.onTime)}</div>
               <div className="text-xs text-muted">{num(t.loads)} loads · target {pct(k.onTime.target)}</div>
             </div>
           )) : <><Skeleton className="h-24" /><Skeleton className="h-24" /></>}
         </div>
       </div>
-      <div className="xl:col-span-2"><LateLoads /></div>
+      <div className="max-lg:order-first xl:col-span-2"><LateLoads /></div>
     </div>
   );
 }
@@ -227,6 +251,32 @@ const COLS: { key: SortKey; label: string; right?: boolean; fmt: (l: LaneView) =
   { key: "rateIndex", label: "Rate index", right: true, fmt: (l) => l.rateIndex.toFixed(1) },
 ];
 
+function LaneList({ lanes, onOpen, sortKey }: { lanes: LaneView[]; onOpen: (l: LaneView) => void; sortKey?: SortKey }) {
+  const [limit, setLimit] = useState(sortKey ? 12 : 4);
+  const col = COLS.find((c) => c.key === sortKey);
+  return (
+    <div className="divide-y divide-line">
+      {lanes.slice(0, limit).map((l) => (
+        <button key={l.laneId} onClick={() => onOpen(l)} className="flex w-full items-center gap-2 py-3 text-left active:bg-panel-2">
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] font-medium tracking-tight">{l.lane}</div>
+            <div className="mt-1 text-xs text-muted">
+              {num(l.loads)} loads · {num(l.emptyMiles)} empty mi
+              {l.underpriced && <span className="block font-medium text-warn">Under market</span>}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className={cn("text-sm font-semibold", kpiStatus("deadhead", l.deadhead) === "off_target" && "text-bad")}>{pct(l.deadhead)}</div>
+            <div className="mt-1 text-xs text-muted">{col && !["lane", "loads", "emptyMiles", "deadhead"].includes(col.key) ? col.fmt(l) : usd(emptyMileCost(l.emptyMiles))}</div>
+          </div>
+          <ChevronRight size={15} className="shrink-0 text-muted" />
+        </button>
+      ))}
+      {limit < lanes.length && <button className="min-h-11 w-full text-sm font-medium text-accent" onClick={() => setLimit(limit + 12)}>Show {Math.min(12, lanes.length - limit)} more lanes</button>}
+    </div>
+  );
+}
+
 function LaneDrawer({ lane, onClose }: { lane: LaneView | null; onClose: () => void }) {
   return (
     <Sheet open={!!lane} onOpenChange={(v) => !v && onClose()} title={lane?.lane ?? ""} description="Lane detail, last 7 days" testId="lane-drawer" width="max-w-3xl">
@@ -236,18 +286,32 @@ function LaneDrawer({ lane, onClose }: { lane: LaneView | null; onClose: () => v
 }
 function LaneBody({ lane }: { lane: LaneView }) {
   const { data } = useData(`lane:${lane.laneId}`, (role) => loadLaneDetail(role, lane.laneId));
+  const compact = useCompact();
   const stats: [string, string, string][] = [
     ["Deadhead", pct(lane.deadhead), `target ${pct(k.deadhead.target)}`], ["On time, 4 weeks", pct(lane.onTime4wk), `target ${pct(k.onTime.target)}`],
     ["Rate index", lane.rateIndex.toFixed(1), `target ${k.rateIndex.target}+`], ["Your rate", `$${lane.revenuePerMile.toFixed(2)}`, `market $${lane.marketRate.toFixed(2)}`],
     ["Practical miles", num(lane.practicalMiles), "per load"], ["Loads", num(lane.loads), "last 7 days"],
   ];
   return (
-    <div className="space-y-4 px-5 py-5">
+    <div className="space-y-4 p-4 md:p-5">
       {lane.underpriced && <div className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">Premium service, priced under market. Repricing to market is worth about {usdRound(lane.annualValue)} a year.</div>}
+      {compact && <p className="text-[13px] text-ink-2">{num(lane.loadedMiles)} loaded mi · {num(lane.emptyMiles)} empty mi · {usd(emptyMileCost(lane.emptyMiles))} empty cost</p>}
       <dl className="grid grid-cols-2 gap-2.5">{stats.map(([l, v, s]) => <div key={l} className="rounded-lg border border-line p-2.5"><dt className="text-[11px] text-muted">{l}</dt><dd className="text-lg font-semibold text-ink">{v}</dd><dd className="text-[11px] text-ink-2">{s}</dd></div>)}</dl>
       <div>
         <h3 className="mb-1.5 text-xs font-medium text-muted">Loads, last 7 days</h3>
-        {data ? (
+        {data && compact ? (
+          <div className="divide-y divide-line">
+            {data.loads.map((l) => (
+              <Link key={l.id} href={`/fleet?unit=${l.unit}`} prefetch={false} className="flex items-center justify-between gap-3 py-3 text-[13px]">
+                <div><div className="text-sm font-medium">{l.customer}</div>
+                  <p className="mt-1 text-xs text-muted">{l.id} · {formatDateTime(l.deliverAt)}</p>
+                  <p className={cn("mt-1 text-xs", l.emptyReturn && "text-warn")}>{num(l.emptyMiles)} mi {l.emptyReturn ? "returned empty" : "empty"} · {l.onTime ? "On time" : "Late"}</p>
+                </div>
+                <span className="flex items-center gap-1 font-medium text-accent">{l.unit}<ArrowUpRight size={14} /></span>
+              </Link>
+            ))}
+          </div>
+        ) : data ? (
           <div className="max-h-[360px] overflow-auto rounded-lg border border-line">
             <table className="w-full text-xs"><thead className="sticky top-0 bg-panel-2"><tr><th className={th}>Load</th><th className={th}>Unit</th><th className={th}>Delivered</th><th className={th}>Customer</th><th className={cn(th, "text-right")}>Empty mi</th><th className={th}>On time</th></tr></thead>
               <tbody>{data.loads.map((l) => <tr key={l.id} className={cn("border-t border-line", l.emptyReturn && "bg-bad-soft/60")}><td className={cn(td, "font-mono")}>{l.id}</td><td className={td}><UnitLink unit={l.unit} /></td><td className={td}>{formatDateTime(l.deliverAt)}</td><td className={td}>{l.customer}</td><td className={cn(td, "text-right")}>{num(l.emptyMiles)}{l.emptyReturn ? " (returned empty)" : ""}</td><td className={td}>{l.onTime ? "Yes" : "Late"}</td></tr>)}</tbody></table>
@@ -259,6 +323,7 @@ function LaneBody({ lane }: { lane: LaneView }) {
 }
 
 function LaneTable({ lanes }: { lanes: LaneView[] }) {
+  const compact = useCompact("(max-width: 1023px)");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "emptyMiles", dir: -1 });
   const [q, setQ] = useState("");
   const [hub, setHub] = useState("");
@@ -268,14 +333,26 @@ function LaneTable({ lanes }: { lanes: LaneView[] }) {
     .sort((a, b) => (sort.key === "lane" ? a.lane.localeCompare(b.lane) : a[sort.key] - b[sort.key]) * sort.dir), [lanes, q, hub, under, sort]);
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="relative"><Search aria-hidden className="absolute top-2 left-2 h-4 w-4 text-muted" /><input aria-label="Filter lanes" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter lanes" className="h-8 w-52 rounded-md border border-line-strong bg-panel pr-2 pl-8 text-sm" /></div>
-        <select aria-label="Origin hub" value={hub} onChange={(e) => setHub(e.target.value)} className="h-8 rounded-md border border-line-strong bg-panel px-2 text-sm"><option value="">All origin hubs</option>{config.hubs.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
-        <label className="flex items-center gap-1.5 text-sm text-ink-2"><input type="checkbox" data-testid="lanes-underpriced" checked={under} onChange={(e) => setUnder(e.target.checked)} />Premium lanes under market only</label>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <div className="relative max-lg:w-full"><Search aria-hidden className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" /><input type="search" aria-label="Filter lanes" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter lanes" className="h-11 w-full rounded-lg border border-line-strong bg-panel pr-2 pl-9 text-base lg:h-8 lg:w-52 lg:text-sm" /></div>
+        <select aria-label="Origin hub" value={hub} onChange={(e) => setHub(e.target.value)} className="h-11 min-w-0 rounded-lg border border-line-strong bg-panel px-2 text-base max-lg:w-[36%] lg:h-8 lg:text-sm"><option value="">{compact ? "All hubs" : "All origin hubs"}</option>{config.hubs.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
+        {compact && <div className="flex min-w-0 grow basis-[58%] gap-1">
+          <select aria-label="Sort lanes by" className="h-11 min-w-0 flex-1 rounded-lg border border-line-strong bg-panel px-1 text-base" value={sort.key} onChange={(e) => setSort({ key: e.target.value as SortKey, dir: e.target.value === "lane" ? 1 : -1 })}>
+            {COLS.map((col) => <option key={col.key} value={col.key}>{col.label}</option>)}
+          </select>
+          <button aria-label={sort.dir === -1 ? "Descending, switch to ascending" : "Ascending, switch to descending"} className="grid size-11 shrink-0 place-items-center rounded-lg border border-line-strong bg-panel" onClick={() => setSort({ ...sort, dir: sort.dir === 1 ? -1 : 1 })}>
+            <span className="text-xl">{sort.dir === -1 ? "↓" : "↑"}</span>
+          </button>
+        </div>}
+        <label className="flex min-h-11 items-center gap-2 text-sm text-ink-2 lg:min-h-0"><input type="checkbox" className="size-4 accent-accent" data-testid="lanes-underpriced" checked={under} onChange={(e) => setUnder(e.target.checked)} />{compact ? "Under market only" : "Premium lanes under market only"}</label>
         <span className="ml-auto text-xs text-muted">{rows.length} of {lanes.length} lanes</span>
       </div>
       <Card className="overflow-hidden">
-        <div className="max-h-[440px] overflow-auto">
+        {compact ? <div className="px-3.5">
+          <div className="flex justify-between gap-2 border-b border-line py-2 text-xs font-medium text-muted"><span>Lane · last 7 days</span><span>Deadhead · {["lane", "loads", "emptyMiles", "deadhead"].includes(sort.key) ? "empty cost" : COLS.find((c) => c.key === sort.key)?.label}</span></div>
+          <LaneList lanes={rows} onOpen={setOpen} sortKey={sort.key} />
+          {!rows.length && <button className="w-full py-4 text-sm text-accent" onClick={() => { setHub(""); setQ(""); setUnder(false); }}>No lanes match · Clear filters</button>}
+        </div> : <div className="max-h-[440px] overflow-auto">
           <table data-testid="lane-table" className="w-full text-[13px]">
             <thead className="sticky top-0 z-10 bg-panel-2">
               <tr>{COLS.map((c) => (
@@ -293,7 +370,7 @@ function LaneTable({ lanes }: { lanes: LaneView[] }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
       </Card>
       <LaneDrawer lane={open} onClose={() => setOpen(null)} />
     </>
@@ -305,21 +382,35 @@ function FleetTable({ initialUnit }: { initialUnit: string }) {
   const { data } = useData("fleet", loadFleet);
   const [q, setQ] = useState(initialUnit);
   const [status, setStatus] = useState("");
-  const [limit, setLimit] = useState(50);
+  const compact = useCompact("(max-width: 1023px)");
+  const [pages, setPages] = useState(1);
+  const limit = pages * (compact ? 12 : 50);
   const rows = (data ?? []).filter((r) => (!status || r.status === status) &&
     [r.unit, r.driver, r.location, r.load?.id, r.load?.customer].some((field) => field?.toLowerCase().includes(q.trim().toLowerCase())));
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="relative"><Search aria-hidden className="absolute top-2 left-2 h-4 w-4 text-muted" /><input data-testid="fleet-search" aria-label="Search by unit number, driver, load or city" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Unit, driver, load or city" className="h-8 w-56 rounded-md border border-line-strong bg-panel pr-2 pl-8 text-sm" /></div>
-        <select aria-label="Unit status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-8 rounded-md border border-line-strong bg-panel px-2 text-sm">
+        <div className="relative max-lg:w-full"><Search aria-hidden className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" /><input type="search" data-testid="fleet-search" aria-label="Search by unit number, driver, load or city" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Unit, driver, load or city" className="h-11 w-full rounded-lg border border-line-strong bg-panel pr-2 pl-9 text-base lg:h-8 lg:w-56 lg:text-sm" /></div>
+        <select aria-label="Unit status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-11 min-w-0 max-w-[48%] rounded-lg border border-line-strong bg-panel px-2 text-base lg:h-8 lg:text-sm">
           <option value="">All statuses</option>{Object.entries(STATUS_LABEL).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
         <span className="ml-auto text-xs text-muted">{data ? `${rows.length} of ${data.length} trucks` : ""}</span>
       </div>
       {data ? (
         <Card className="overflow-hidden">
-          <div className="max-h-[420px] overflow-auto">
+          {compact ? <div className="divide-y divide-line">
+            {rows.slice(0, limit).map((r) => (
+              <Link key={r.unit} href={`/fleet?unit=${r.unit}`} className="block px-4 py-3 active:bg-panel-2" prefetch={false}>
+                <div className="flex items-center justify-between gap-2 text-[15px] font-semibold">
+                  <span className="inline-flex items-center gap-1 text-accent">Unit {r.unit}<ArrowUpRight size={14} /></span>
+                  <span className={cn("text-[13px] font-medium", r.status === "empty" && "text-warn")}>{STATUS_LABEL[r.status]}</span>
+                </div>
+                <p className="mt-1 text-[13px]">{r.location} · {r.hoursRemaining.toFixed(1)} h left</p>
+                <p className="mt-1 text-xs text-muted">{r.driver} · {r.load ? `${r.load.id} · ${r.load.lane} · ETA ${formatDateTime(r.load.eta)}` : "No load"}</p>
+              </Link>
+            ))}
+            {!rows.length && <button className="w-full py-4 text-sm text-accent" onClick={() => { setQ(""); setStatus(""); }}>No trucks match · Clear filters</button>}
+          </div> : <div className="max-h-[420px] overflow-auto">
             <table data-testid="fleet-table" className="w-full text-[13px]">
               <thead className="sticky top-0 bg-panel-2"><tr>{["Unit", "Driver", "Status", "Last known location", "Current load", "ETA", "Hours left"].map((h, i) => <th key={h} className={cn(th, i === 6 && "text-right")}>{h}</th>)}</tr></thead>
               <tbody>
@@ -333,9 +424,9 @@ function FleetTable({ initialUnit }: { initialUnit: string }) {
                 {!rows.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-muted">No truck matches the current filters.</td></tr>}
               </tbody>
             </table>
-          </div>
+          </div>}
           {rows.length > limit && <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-muted">Showing {limit} of {rows.length}
-            <Button size="sm" onClick={() => setLimit(limit + 50)}>Show more</Button></div>}
+            <Button size="sm" onClick={() => setPages(pages + 1)}>Show more</Button></div>}
         </Card>
       ) : <Skeleton className="h-72" />}
     </>
@@ -346,9 +437,9 @@ function AgentCard({ a, onOpen }: { a: AgentConfig; onOpen: () => void }) {
   const last = useLastRun(a.id);
   return (
     <button type="button" onClick={onOpen} data-testid={`agent-${a.id}`} className="rounded-xl border border-line bg-panel p-3.5 text-left hover:border-accent">
-      <div className="flex items-center gap-2"><Bot aria-hidden className="h-4 w-4 text-accent" /><span className="text-sm font-semibold text-ink">{a.name}</span></div>
+      <div className="flex items-center justify-between gap-2"><span className="text-[15px] font-semibold text-ink lg:text-sm">{a.name}</span><ChevronRight size={16} className="text-muted" /></div>
       <p className="mt-1 line-clamp-2 text-xs text-ink-2">{a.watches}</p>
-      <div className="mt-2 flex items-center justify-between text-[11px] text-muted"><span>{last ? `Last run ${formatTime(last)}` : a.cadence}</span><span className="inline-flex items-center gap-1 font-semibold text-good">● Running</span></div>
+      <div className="mt-2 flex items-center justify-between text-xs text-muted"><span>{last ? `Last run ${formatTime(last)}` : a.cadence}</span><span className="font-medium text-ink-2">Running</span></div>
     </button>
   );
 }
@@ -379,14 +470,14 @@ function MetricTabs({ d, tab, onChange }: { d: Dashboard; tab: TabId; onChange: 
               document.getElementById(`ops-${next.id}`)?.focus();
               onChange(next.id);
             }}
-            className={cn("border-r border-b-2 border-r-line px-3 py-3 text-left transition-colors last:border-r-0 focus-visible:outline-offset-[-3px] xl:px-5",
+            className={cn("border-r border-b-2 border-r-line px-3 py-2.5 lg:py-3 text-left transition-colors last:border-r-0 focus-visible:outline-offset-[-3px] xl:px-5",
               tab === t.id ? "border-b-accent bg-accent-soft/45" : "border-b-transparent hover:bg-panel-2")}>
             <span className={cn("block text-xs font-semibold", tab === t.id ? "text-accent" : "text-ink-2")}>{t.label}</span>
-            <span className="mt-1 flex items-center justify-between gap-2">
-              <span className="text-xl font-semibold tracking-tight text-ink xl:text-2xl" data-testid={`ops-${t.id}-value`}>{metric.display}</span>
+            <span className="flex items-center justify-between gap-2 lg:mt-1">
+              <span className={cn("text-xl font-semibold tracking-tight xl:text-2xl", metric.status === "off_target" ? "text-bad lg:text-ink" : metric.status === "watch" ? "text-warn lg:text-ink" : "text-ink")} data-testid={`ops-${t.id}-value`}>{metric.display}</span>
               <span className="hidden xl:block"><Sparkline values={metric.series} color={statusColorVar(metric.status)} width={72} height={26} /></span>
             </span>
-            <span className="mt-0.5 block text-[11px] text-muted">{metric.target}<span className="hidden sm:inline"> · {metric.period}</span></span>
+            <span className="mt-0.5 block text-xs text-muted lg:text-[11px]">{metric.target}<span className="hidden sm:inline"> · {metric.period}</span></span>
           </button>
         );
       })}
@@ -394,9 +485,31 @@ function MetricTabs({ d, tab, onChange }: { d: Dashboard; tab: TabId; onChange: 
   );
 }
 
+const sections = { kpis: "Overview", lanes: "Lanes", fleet: "Fleet", alerts: "Alerts" };
+
 export function OperationsPage() {
   const sp = useSearchParams();
   const router = useRouter();
+  const compact = useCompact("(max-width: 1023px)");
+  const [section, setSection] = useState("kpis");
+  useEffect(() => {
+    const sync = () => {
+      const id = location.hash.split("#").at(-1);
+      setSection(id && Object.hasOwn(sections, id) ? id : sp.get("unit") ? "fleet" : "kpis");
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, [sp]);
+  const navigate = (id: string) => {
+    setSection(id);
+    const query = sp.toString();
+    router.replace(`/directors/operations${query ? "?" + query : ""}#${id}`, { scroll: false });
+  };
   const brain = useSession((s) => s.brain);
   const { data } = useData("dashboard", loadDashboard);
   const [agent, setAgent] = useState<string | null>(null);
@@ -410,14 +523,22 @@ export function OperationsPage() {
   const shortHub = data?.workforce.points.filter((p) => p.weekOffset === 1).sort((a, b) => a.pct - b.pct)[0];
   const selectTab = (next: TabId) => router.replace(`/directors/operations?tab=${next}#kpis`, { scroll: false });
   return (
-    <Page title="Operations Director" sub={`${config.hubs.length} hubs · ${num(config.fleet.trucks)} tractors · ${num(config.fleet.drivers)} drivers`} right={
+    <Page title={compact ? "Operations" : "Operations Director"} sub={`${config.hubs.length} hubs · ${num(config.fleet.trucks)} tractors · ${num(config.fleet.drivers)} drivers`} right={!compact &&
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/approvals" className="text-xs font-medium text-ink-2 hover:text-accent">{opsPending} pending {opsPending === 1 ? "decision" : "decisions"}</Link>
         <Link href="/fleet" className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong bg-panel px-3 text-sm font-medium hover:bg-panel-2">
           <MapPinned size={15} className="text-accent" />Fleet map
         </Link>
       </div>}>
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="ops-summary">
+      <nav className="mb-4 flex items-stretch justify-between gap-1 border-b border-line lg:hidden" aria-label="Operations sections">
+        {Object.entries(sections).map(([id, label]) => (
+          <button key={id} type="button" onClick={() => navigate(id)} aria-pressed={section === id}
+            className={cn("min-h-11 grow border-b-2 px-1 text-sm font-medium transition-colors", id === section ? "border-accent font-semibold text-accent" : "border-transparent text-muted")}>
+            {label}{id === "alerts" && !!ex.length && <span className="ml-1 text-xs"> {ex.length}</span>}
+          </button>
+        ))}
+      </nav>
+      <div className="mb-4 hidden flex-wrap items-center gap-x-3 gap-y-2 lg:flex" data-testid="ops-summary">
         <StatusBadge status={health} label={`${ex.length} open exceptions`} />
         {data && dh && worst && shortHub ? (
           <div className="text-[13px] leading-relaxed text-ink-2">
@@ -427,7 +548,7 @@ export function OperationsPage() {
           </div>
         ) : <Skeleton className="h-4 w-1/2" />}
       </div>
-      <section id="kpis" aria-label="KPIs" className="mb-6 scroll-mt-4">
+      <section id="kpis" aria-label="KPIs" className={cn("mb-6 scroll-mt-4", section !== "kpis" && "hidden lg:block")}>
         <Card>
           {data ? (
             <>
@@ -440,22 +561,28 @@ export function OperationsPage() {
         </Card>
       </section>
 
-      <section id="lanes" className="mb-6 scroll-mt-4">
+      <section id="lanes" className={cn("mb-6 scroll-mt-4", section !== "lanes" && "hidden lg:block")}>
         <SectionTitle title="Lane performance" sub="Last 7 days · Select a lane to inspect delivered loads." />
         {data ? <LaneTable lanes={data.lanes} /> : <Skeleton className="h-80" />}
       </section>
 
-      <section className="mb-6">
+      <section id="alerts" className={cn("mb-6", section !== "alerts" && "hidden lg:block")}>
+        <Link href="/approvals" className="mb-4 flex min-h-12 items-center justify-between rounded-xl border border-line bg-panel px-4 text-sm font-medium text-accent lg:hidden">
+          {opsPending} pending {opsPending === 1 ? "decision" : "decisions"} <ChevronRight size={16} />
+        </Link>
         <SectionTitle title="Exceptions for Operations" />
         <Card><ul className="divide-y divide-line">{ex.map((e) => <ExceptionRow key={e.id} e={e} showDirector={false} />)}{brain.ready && !ex.length && <li className="p-4 text-sm text-muted">Nothing flagged.</li>}</ul></Card>
       </section>
 
-      <section className="mb-6">
+      <section className={cn("mb-6", section !== "alerts" && "hidden lg:block")}>
         <SectionTitle title="Operations agents" />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{director.agents.map((a) => <AgentCard key={a.id} a={a} onOpen={() => setAgent(a.id)} />)}</div>
       </section>
 
-      <section id="fleet" className="mb-10 scroll-mt-4">
+      <section id="fleet" className={cn("mb-10 scroll-mt-4", section !== "fleet" && "hidden lg:block")}>
+        <Link href="/fleet" className="mb-3 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-panel text-sm font-medium text-accent lg:hidden">
+          <MapPinned size={16} />Open fleet map
+        </Link>
         <SectionTitle title="Fleet snapshot" sub={`As of ${formatTime(config.clock.now)} Eastern · Select a unit to track it on the map.`} />
         <FleetTable key={sp.get("unit")} initialUnit={sp.get("unit") ?? ""} />
       </section>

@@ -96,7 +96,17 @@ export function RichText({ text, className }: { text: string; className?: string
 export function AnswerTableView({ table }: { table: AnswerTable }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-line">
-      <table className="w-full text-xs">
+      <ul className="divide-y divide-line md:hidden">
+        {table.rows.map((r, i) => (
+          <li key={i} className="px-3 py-2.5">
+            <h4 className="font-semibold text-sm text-ink"><span className="sr-only">{table.columns[0]} </span>{r[0]}</h4>
+            <dl className="mt-1 grid gap-1">
+              {r.slice(1).map((value,j) => <div key={j} className="flex justify-between gap-3 text-[13px]"><dt className="text-muted">{table.columns[j+1]}</dt><dd className="text-right font-medium wrap-anywhere">{value}</dd></div>)}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <table className="hidden md:table w-full text-xs">
         <thead className="bg-panel-2 text-muted">
           <tr>{table.columns.map((c, i) => <th key={c} className={cn("px-2.5 py-1.5 font-medium whitespace-nowrap", table.align?.[i] === "right" ? "text-right" : "text-left")}>{c}</th>)}</tr>
         </thead>
@@ -128,7 +138,7 @@ export function DeniedCard({ denied }: { denied: DeniedInfo }) {
 export function LinksRow({ links, onNavigate }: { links: AnswerLink[]; onNavigate?: () => void }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {links.map((l) => <Link key={l.href + l.label} href={l.href} onClick={onNavigate} className="rounded-md border border-line-strong px-2 py-1 text-xs font-medium text-accent hover:bg-accent-soft">{l.label}</Link>)}
+      {links.map((l) => <Link key={l.href + l.label} href={l.href} onClick={onNavigate} className="inline-flex items-center max-md:min-h-11 max-md:text-sm rounded-md border border-line-strong px-2 py-1 text-xs font-medium text-accent hover:bg-accent-soft">{l.label}</Link>)}
     </div>
   );
 }

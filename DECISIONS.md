@@ -110,3 +110,11 @@ This section supersedes the original notes about deployment status, director pre
 - Dialogs and cached data follow role changes. Chat histories and weekly notes are separated by role. Both roles can work on shared Operations follow-ups. A role check is repeated on the decision itself. Reset invalidates outstanding plan calls and discards the old audit state.
 - Weekly review uses simulated department owners and dates. Its downloadable HTML is generated locally and contains that role’s notes. State lasts until refresh or reset. No calendar invitations, emails or tickets are created.
 - Still open for discovery are actual source permissions, identifiers, refresh cadence, accounting conventions, detention timestamps, equipment constraints, hub spellings, January upgrade fields, and the two unidentified use cases. See DEMO_REVIEW.md for the proposed validation sequence.
+
+### Mobile experience
+
+- Below 1024 CSS pixels, the bottom bar keeps the brief, fleet, questions and approvals one tap away. More sits under the right thumb and filters the remaining destinations by role. The desktop sidebar keeps its existing order.
+- A compact map in the brief lets a vertical gesture scroll the page. The full fleet workspace supports one-finger pan, two-finger zoom, filtering, a resizable directory and full-screen tracking. A tap on the directory heading is an alternative to dragging.
+- Mobile department records, proposed changes and source details open in sheets. A visible close button complements swipe dismissal. The phone tour replaces the tab bar and reserves the measured height of its controls, including the safe area.
+- Blue marks primary actions and selection. Red, amber and green convey exceptions, risk, outcomes and target status alongside labels and values. The map retains its own labeled legend. Search and conversation use conventional controls without decorative sparkles.
+- The preview is a browser application with a home-screen manifest and app icons. Opening the hosted preview requires connectivity. The separate self-contained HTML export works offline. Both use the same simulated records and session rules.

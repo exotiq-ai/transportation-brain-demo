@@ -7,7 +7,6 @@ import {
   Clock3,
   FileSearch,
   Route,
-  Sparkles,
   TrendingUp,
   Truck,
   UsersRound,
@@ -75,6 +74,7 @@ export function BriefPage() {
       Icon: Route,
       tag: problem && pct(problem.deadhead),
       tone: "text-bad",
+      summary: brain.brief?.lostBackhauls + " return lanes lost their pickups.",
       href: "/directors/operations?tab=deadhead#kpis",
       line:
         "A pickup change left " +
@@ -88,6 +88,7 @@ export function BriefPage() {
       Icon: UsersRound,
       tag: short?.gapLoads + " short",
       tone: "text-warn",
+      summary: "Next week’s coverage is " + (short && pct(short.pct, 0)) + " of demand.",
       href: "/directors/operations?tab=workforce#kpis",
       line:
         "Next week covers " +
@@ -102,6 +103,7 @@ export function BriefPage() {
           Icon: TrendingUp,
           tag: "+$" + (lift / 1000000).toFixed(2) + "M",
           tone: "text-good",
+          summary: lanes.length + " lanes could earn more at market rates.",
           href: "/directors/pricing",
           line:
             lanes.length +
@@ -115,18 +117,21 @@ export function BriefPage() {
           tag: (stats?.late ?? 0) + " late",
           tone: "text-warn",
           href: "/fleet?status=late",
+          summary: "Check arrival windows with dispatch.",
           line: "Check loads behind schedule before the next dispatch window.",
         },
   ];
   return (
-    <div className="mx-auto w-full max-w-[1540px] px-4 py-5 sm:px-6 xl:px-7">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-          <h1 className="text-[26px] font-semibold tracking-[-.045em]">{ceo ? t.nav.brief : t.nav.briefVp}</h1>
+    <div className="mx-auto w-full max-w-[1540px] px-4 pt-4 pb-6 sm:px-6 sm:pt-5 xl:px-7">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-1">
+        <div className="flex w-full items-center justify-between gap-1 sm:w-auto sm:gap-5">
+          <h1 className="text-[25px] font-semibold tracking-[-.045em] sm:text-[26px]">
+            {ceo ? t.nav.brief : t.nav.briefVp}
+          </h1>
           {ceo && (
             <nav
               aria-label="Brief view"
-              className="flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs font-medium"
+              className="flex rounded-[10px] border border-line bg-panel-2 p-0.5 text-[13px] font-medium sm:text-xs max-md:bg-line/60"
             >
               {[
                 { title: "Operations", href: "/", active: !business },
@@ -137,19 +142,34 @@ export function BriefPage() {
                   href={tab.href}
                   scroll={false}
                   aria-current={tab.active ? "page" : undefined}
-                  className={`rounded-md px-3 py-1.5 transition-colors ${tab.active ? "bg-panel text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
+                  className={`flex min-h-9 items-center rounded-lg px-3 transition-colors sm:min-h-0 sm:rounded-md sm:py-1.5 ${tab.active ? "bg-panel text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
                 >
-                  {tab.title}
+                  {tab.title === "Operations" ? (
+                    <>
+                      <span className="min-[390px]:hidden">Ops</span>
+                      <span className="hidden min-[390px]:inline">Operations</span>
+                    </>
+                  ) : (
+                    tab.title
+                  )}
                 </Link>
               ))}
             </nav>
           )}
         </div>
         <div className="flex items-center gap-2 text-xs font-medium text-muted">
-          <CalendarDays className="size-3.5" />
-          {formatLongDate(DEMO_NOW)}
+          <CalendarDays className="hidden size-3.5 sm:block" />
+          <span className="hidden sm:inline">{formatLongDate(DEMO_NOW)}</span>
+          <span className="sm:hidden">
+            {new Intl.DateTimeFormat("en-US", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              timeZone: "America/New_York",
+            }).format(DEMO_NOW)}
+          </span>
           <span className="mx-1 h-3 border-l border-line-strong" />
-          <Clock3 className="size-3.5" />
+          <Clock3 className="hidden size-3.5 sm:block" />
           {formatTime(DEMO_NOW)} ET
         </div>
       </div>
@@ -157,106 +177,126 @@ export function BriefPage() {
         <Business />
       ) : (
         <>
-          <section aria-label={t.brief.kpis} className="mb-4">
-            <div
-              data-demo="kpi-row"
-              data-testid="kpi-row"
-              className={`grid grid-cols-2 gap-2.5 max-md:flex max-md:snap-x max-md:overflow-x-auto max-md:pb-1 max-md:[&>*]:w-[46%] max-md:[&>*]:shrink-0 max-md:[&>*]:snap-start xl:gap-3.5 ${ceo ? "md:grid-cols-5" : "md:grid-cols-4"}`}
-            >
-              {tiles
-                ? tiles.map((x) => <KpiTile key={x.id} tile={x} />)
-                : Array.from({ length: ceo ? 5 : 4 }, (_, i) => <Skeleton key={i} className="h-[134px]" />)}
-            </div>
-          </section>
-          <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(303px,1fr)]">
-            <Card data-demo="network" className="grid min-h-[398px] grid-rows-[1fr_auto] overflow-hidden">
-              {network && stats ? (
-                <>
-                  <FleetMap
-                    compact
-                    units={network.units}
-                    onUnit={(u) => router.push("/fleet?unit=" + u.unit)}
-                    onHub={(id) => router.push("/fleet?hub=" + id)}
-                  />
-                  <div className="grid grid-cols-4 divide-x divide-line py-3">
-                    {[
-                      { label: "Total units", value: stats.total, filter: "" },
-                      { label: "In transit", value: stats.moving, filter: "moving" },
-                      { label: "Behind schedule", value: stats.late, filter: "late" },
-                      { label: "In shop", value: stats.shop, filter: "in_shop" },
-                    ].map((s) => (
-                      <Link
-                        key={s.label}
-                        className="group flex flex-col px-3 hover:text-accent xl:px-5"
-                        href={s.filter ? "/fleet?status=" + s.filter : "/fleet"}
-                      >
-                        <span className="text-[10px] font-medium text-muted group-hover:text-accent sm:text-[11px] xl:text-xs">
-                          {s.label}
-                        </span>
-                        <span
-                          className={`mt-0.5 text-xl leading-tight font-semibold tracking-tight ${s.filter === "late" ? "text-bad" : ""}`}
-                        >
-                          {s.value}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <Skeleton className="h-full" />
-              )}
-            </Card>
-            <Card
-              data-demo="brief-card"
-              data-testid="brief-card"
-              className="flex min-h-[398px] flex-col px-4 pt-4 pb-3 xl:px-5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-base font-semibold">
-                  <Sparkles className="size-4 text-accent" />
-                  {t.brief.morning}
-                </h2>
-                <span className="text-[11px] font-medium text-muted">{config.clock.briefGeneratedAt}</span>
+          <div className="mb-6 flex flex-col gap-4">
+            <section aria-label={t.brief.kpis} className="max-md:order-2">
+              <div className="mb-2 flex items-center justify-between md:hidden">
+                <h2 className="text-[17px] font-semibold">Performance</h2>
+                <span className="text-xs text-muted">8-week trends</span>
               </div>
-              {data && stats && brain.ready ? (
-                <>
-                  <div className="my-1.5 grid flex-1 divide-y divide-line">
-                    {highlights.map(({ title, tag, line, href, tone, Icon }) => (
-                      <Link href={href} key={title} className="group flex flex-col justify-center gap-1.5 py-3">
-                        <div className="flex items-center gap-2 text-[13px] font-semibold tracking-[-.02em] group-hover:text-accent xl:text-sm">
-                          <Icon className="size-4 text-muted" />
-                          {title}
-                          <span className={`ml-auto font-semibold ${tone}`}>{tag}</span>
-                          <ChevronRight className="size-3.5 text-muted transition group-hover:translate-x-1" />
-                        </div>
-                        <div className="text-xs leading-relaxed text-muted xl:text-[13px]">{line}</div>
-                      </Link>
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-line pt-3 pb-1">
-                    <button
-                      className="flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
-                      onClick={() => setRead(true)}
-                    >
-                      Full brief <ArrowRight className="size-3.5" />
-                    </button>
-                    {ceo && brain.brief && (
+              <div
+                data-demo="kpi-row"
+                data-testid="kpi-row"
+                className={`kpi-grid grid grid-cols-1 max-md:divide-y max-md:divide-line max-md:overflow-hidden max-md:rounded-xl max-md:border max-md:border-line max-md:bg-panel md:gap-2.5 xl:gap-3.5 ${ceo ? "md:grid-cols-5" : "md:grid-cols-4"}`}
+              >
+                {tiles
+                  ? tiles.map((x) => <KpiTile key={x.id} tile={x} />)
+                  : Array.from({ length: ceo ? 5 : 4 }, (_, i) => <Skeleton key={i} className="h-[134px]" />)}
+              </div>
+            </section>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(303px,1fr)]">
+              <Card
+                data-demo="network"
+                className="grid grid-rows-[clamp(218px,29dvh,278px)_auto] overflow-hidden md:min-h-[398px] md:grid-rows-[1fr_auto]"
+              >
+                {network && stats ? (
+                  <>
+                    <FleetMap
+                      compact
+                      units={network.units}
+                      onUnit={(u) => router.push("/fleet?unit=" + u.unit)}
+                      onHub={(id) => router.push("/fleet?hub=" + id)}
+                    />
+                    <div className="grid grid-cols-4 divide-x divide-line py-3 max-md:text-center">
+                      {[
+                        { label: "Total units", value: stats.total, filter: "" },
+                        { label: "In transit", value: stats.moving, filter: "moving" },
+                        { label: "Behind schedule", value: stats.late, filter: "late" },
+                        { label: "In shop", value: stats.shop, filter: "in_shop" },
+                      ].map((s) => (
+                        <Link
+                          key={s.label}
+                          className="group flex flex-col px-1 hover:text-accent md:px-3 xl:px-5"
+                          href={s.filter ? "/fleet?status=" + s.filter : "/fleet"}
+                        >
+                          <span className="text-[11px] font-medium text-muted group-hover:text-accent xl:text-xs">
+                            {s.filter === "late" ? (
+                              <>
+                                <span className="md:hidden">Late</span>
+                                <span className="hidden md:inline">{s.label}</span>
+                              </>
+                            ) : (
+                              s.label
+                            )}
+                          </span>
+                          <span
+                            className={`mt-0.5 text-xl leading-tight font-semibold tracking-tight ${s.filter === "late" ? "text-bad" : ""}`}
+                          >
+                            {s.value}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <Skeleton className="h-full" />
+                )}
+              </Card>
+              <Card
+                data-demo="brief-card"
+                data-testid="brief-card"
+                className="flex flex-col px-4 pt-3.5 pb-0 md:min-h-[398px] md:pt-4 md:pb-3 xl:px-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 text-[17px] font-semibold md:text-base">{t.brief.morning}</h2>
+                  <span className="text-xs font-medium text-muted">{config.clock.briefGeneratedAt}</span>
+                </div>
+                {data && stats && brain.ready ? (
+                  <>
+                    <div className="mt-0.5 grid flex-1 divide-y divide-line md:my-1.5">
+                      {highlights.map(({ title, tag, line, href, tone, Icon, summary }) => (
+                        <Link
+                          href={href}
+                          key={title}
+                          className="group flex flex-col justify-center gap-0.5 py-2.5 md:gap-1.5 md:py-3"
+                        >
+                          <div className="flex items-center gap-1.5 text-[14px] font-semibold tracking-[-.02em] group-hover:text-accent md:gap-2 md:text-[13px] xl:text-sm">
+                            <Icon className="hidden size-4 text-muted md:block" />
+                            {title}
+                            <span className={`ml-auto shrink-0 font-semibold ${tone}`}>{tag}</span>
+                            <ChevronRight className="size-3.5 text-muted transition group-hover:translate-x-1" />
+                          </div>
+                          <div className="text-[13px] leading-snug text-muted md:text-xs md:leading-relaxed xl:text-[13px]">
+                            <span className="md:hidden">{summary}</span>
+                            <span className="hidden md:inline">{line}</span>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-line md:pt-3 md:pb-1 max-md:[&>button]:min-h-11 max-md:[&>button]:text-[13px]">
                       <button
-                        data-testid="brief-how"
-                        title={t.brief.how}
-                        onClick={() => openTrace(brain.brief!.traceId)}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-accent"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+                        onClick={() => setRead(true)}
                       >
-                        <FileSearch className="size-3.5" />
-                        View sources
+                        Full brief <ArrowRight className="size-3.5" />
                       </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <Skeleton className="my-4 flex-1" />
-              )}
-            </Card>
+                      {ceo && brain.brief && (
+                        <button
+                          data-testid="brief-how"
+                          title={t.brief.how}
+                          onClick={() => openTrace(brain.brief!.traceId)}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-accent"
+                        >
+                          <FileSearch className="size-3.5" />
+                          View sources
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <Skeleton className="my-4 flex-1" />
+                )}
+              </Card>
+            </div>
           </div>
           <Sheet
             open={read}

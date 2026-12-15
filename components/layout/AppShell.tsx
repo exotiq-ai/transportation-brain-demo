@@ -9,7 +9,7 @@ import {
   Container,
   LayoutDashboard,
   Map,
-  Menu,
+  ChevronRight,
   MessagesSquare,
   Moon,
   Network,
@@ -17,18 +17,20 @@ import {
   RotateCcw,
   ScrollText,
   ShieldCheck,
-  Sparkles,
+  Search,
   Sun,
   Truck,
   Users,
   Wrench,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast, Toaster } from "sonner";
 import { AskPanel } from "@/components/ask/AskPanel";
+import { TruckingMark } from "./TruckingMark";
+import { MobileBar } from "./MobileBar";
+import { usePhoneViewport } from "./usePhoneViewport";
 import { DemoOverlay } from "@/components/demo/DemoOverlay";
 import { SimulatedBanner } from "@/components/shared/SimulatedBanner";
 import { TraceDrawer } from "@/components/trace/TraceDrawer";
@@ -43,7 +45,23 @@ import { useSession } from "@/lib/store/session";
 import type { Role } from "@/lib/tools/types";
 import { cn } from "@/lib/utils";
 
+function Brand() {
+  return (
+    <Link
+      href="/"
+      aria-label="TruckingOS home"
+      className="flex items-center gap-1.5 text-[17px] lg:gap-2 lg:text-xl font-bold tracking-[-.055em]"
+    >
+      <TruckingMark className="size-[26px] text-accent lg:size-8" />
+      <span>
+        Trucking<span className="text-accent">OS</span>
+      </span>
+    </Link>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
+  usePhoneViewport();
   const pathname = usePathname();
   const router = useRouter();
   const role = useSession((s) => s.role);
@@ -64,6 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#151b24" : "#ffffff");
   }, [dark]);
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -76,7 +95,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         setAskOpen(true);
       }
-      if (e.key === "Escape") setMenu(false);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -124,44 +142,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     toast(`Viewing as ${roleLabel(r)}.`);
   };
   const onReset = async () => {
+    setMenu(false);
     await resetDemo();
     router.push("/");
     toast("Demo reset. Seeded approvals restored. Viewing as CEO.");
   };
 
   return (
-    <div className="flex h-dvh overflow-hidden">
-      {menu && (
-        <button
-          className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
-          aria-label="Close navigation"
-          onClick={() => setMenu(false)}
-        />
-      )}
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[214px] shrink-0 flex-col border-r border-line bg-panel transition-transform lg:static lg:w-[194px] lg:translate-x-0 xl:w-[212px]",
-          !menu && "-translate-x-full",
-        )}
-      >
-        <div className="flex h-[68px] shrink-0 items-center justify-between px-5">
-          <Link
-            href="/"
-            aria-label="TruckingOS home"
-            className="flex items-center gap-2 text-xl font-bold tracking-[-.055em]"
-          >
-            <svg aria-hidden viewBox="0 0 34 34" className="size-8 text-accent" fill="currentColor">
-              <path d="M1 7a3 3 0 0 1 3-3h27l-4 7H9L5 18H1z" />
-              <path d="M10.7 13.5h15L21.9 20h-7.4l-5.6 10H1.3z" />
-              <path d="M16.5 22.5h4L16.2 30h-4z" opacity=".56" />
-            </svg>
-            <span>
-              Trucking<span className="text-accent">OS</span>
-            </span>
-          </Link>
-          <button aria-label="Close navigation" onClick={() => setMenu(false)} className="lg:hidden">
-            <X className="size-4" />
-          </button>
+    <div className="app-frame flex h-dvh overflow-hidden" data-touring={demoStep !== null || undefined}>
+      <aside className="hidden w-[194px] shrink-0 flex-col border-r border-line bg-panel lg:flex xl:w-[212px]">
+        <div className="flex h-[68px] shrink-0 items-center px-5">
+          <Brand />
         </div>
         <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           {sections.map((section) => (
@@ -174,7 +165,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={n.href}
                     href={n.href}
-                    onClick={() => setMenu(false)}
                     aria-current={pathname === n.href ? "page" : undefined}
                     data-testid={`nav-${n.href === "/" ? "home" : n.href.slice(1).replace("/", "-")}`}
                     className={cn(
@@ -215,16 +205,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[62px] shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-3 sm:px-6">
-          <button className="lg:hidden" onClick={() => setMenu(true)} aria-label="Open navigation">
-            <Menu className="size-5" />
-          </button>
+        <header className="app-header flex shrink-0 items-center justify-between gap-2 border-b border-line bg-panel px-4 sm:px-6 lg:h-[62px] lg:gap-3">
+          <div className="lg:hidden">
+            <Brand />
+          </div>
           <button
             onClick={() => setAskOpen(true)}
             data-testid="ask-open"
-            className="group flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-line bg-panel-2 px-3 text-[13px] text-muted transition hover:border-accent/50 sm:max-w-[360px]"
+            className="group hidden lg:flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-line bg-panel-2 px-3 text-[13px] text-muted transition hover:border-accent/50 sm:max-w-[360px]"
           >
-            <Sparkles className="size-4 shrink-0 text-accent" />
+            <Search className="size-4 shrink-0 text-muted" />
             <span className="hidden truncate sm:inline">
               Ask the Brain<span className="hidden xl:inline"> about your fleet</span>…
             </span>
@@ -232,11 +222,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ⌘ K
             </kbd>
           </button>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <SimulatedBanner inline />
             <Button
               variant="outline"
-              className="h-8 gap-2 rounded-lg border-line px-2.5 text-xs"
+              aria-label={t.demo.start}
+              className="h-8 gap-1.5 rounded-lg border-line px-2.5 text-xs max-lg:h-10 max-lg:border-0 max-lg:px-1.5 max-lg:text-accent"
               data-testid="demo-start"
               disabled={demoStep !== null}
               onClick={() => useSession.getState().setDemoStep(0)}
@@ -249,23 +240,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               data-testid="demo-reset"
               aria-label={t.demo.reset}
               onClick={onReset}
-              className="p-1 text-muted hover:text-accent"
+              className="hidden p-1 text-muted hover:text-accent lg:block"
               title="Reset demo"
             >
               <RotateCcw className="size-4" />
             </button>
             <button
               onClick={() => setDark(!dark)}
-              className="p-1 text-muted hover:text-accent"
+              className="hidden p-1 text-muted hover:text-accent lg:block"
               aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
             >
               {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </button>
-            <label className="relative flex cursor-pointer items-center gap-2 border-l border-line pl-2 sm:pl-4">
-              <span className="hidden size-8 items-center justify-center rounded-full bg-[#1b304d] text-[10px] font-semibold tracking-tight text-white sm:flex">
+            <label className="relative flex h-11 min-w-10 cursor-pointer items-center justify-end gap-1 lg:h-8 lg:gap-2 lg:border-l lg:border-line lg:pl-4">
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#1b304d] text-[10px] font-semibold tracking-tight text-white dark:bg-slate-700">
                 {ceo ? "CEO" : "VP"}
               </span>
-              <span className="text-[13px] font-semibold">{ceo ? "CEO" : "VP Ops"}</span>
+              <span className="hidden text-[13px] font-semibold lg:inline">{ceo ? "CEO" : "VP Ops"}</span>
               <ChevronDown className="size-3.5 text-muted" />
               <select
                 data-testid="role-switcher"
@@ -283,10 +274,80 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </label>
           </div>
         </header>
-        <main id="main" className="min-h-0 flex-1 overflow-y-auto">
+        <main id="main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {children}
         </main>
+        {demoStep === null && <MobileBar count={pendingCount} expanded={menu} onMenu={() => setMenu(true)} />}
       </div>
+      <Sheet open={menu} onOpenChange={setMenu} title="More" testId="more-sheet" width="max-w-lg">
+        <nav aria-label="More destinations" className="px-4 pt-1 pb-2">
+          {sections.map((section, index) => {
+            const items = section.items.filter(
+              (n) => (index > 0 || n.href === "/review") && (!("owner" in n && n.owner) || ceo),
+            );
+            return (
+              <div key={section.name} className="mb-1">
+                {index > 0 && (
+                  <h2 className="mt-3 text-[11px] font-semibold tracking-[.09em] text-muted uppercase">
+                    {section.name}
+                  </h2>
+                )}
+                {items.map((n) => (
+                  <Link
+                    key={n.href}
+                    href={n.href}
+                    aria-current={pathname === n.href ? "page" : undefined}
+                    onClick={() => setMenu(false)}
+                    className={cn(
+                      "flex min-h-[46px] items-center gap-3 border-b border-line text-[15px] font-medium active:bg-panel-2",
+                      pathname === n.href && "text-accent",
+                    )}
+                  >
+                    <n.Icon size={18} className="shrink-0 text-muted" />
+                    {n.label}
+                    <ChevronRight size={15} className="ml-auto text-muted" />
+                  </Link>
+                ))}
+              </div>
+            );
+          })}
+        </nav>
+        <div className="px-4 pb-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-sm font-medium">Viewing as</span>
+            <div className="flex rounded-xl bg-panel-2 p-1 ring-1 ring-line">
+              {(["ceo", "vp_operations"] as const).map((r) => (
+                <button
+                  type="button"
+                  key={r}
+                  aria-pressed={r === role}
+                  onClick={() => {
+                    onRole(r);
+                    setMenu(false);
+                    router.push("/");
+                  }}
+                  className={cn(
+                    "min-h-10 rounded-lg px-3 text-[13px] font-medium",
+                    r === role ? "bg-panel text-ink shadow-sm ring-1 ring-line" : "text-muted",
+                  )}
+                >
+                  {r === "ceo" ? "CEO" : "VP Ops"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={() => setDark(!dark)} className="h-11 rounded-xl text-[13px]">
+              {dark ? <Sun size={16} /> : <Moon size={16} />}
+              {dark ? "Light mode" : "Dark mode"}
+            </Button>
+            <Button onClick={onReset} className="h-11 rounded-xl text-[13px]">
+              <RotateCcw size={15} />
+              {t.demo.reset}
+            </Button>
+          </div>
+        </div>
+      </Sheet>
       <TraceDrawer />
       <Sheet
         open={askOpen}
@@ -320,11 +381,11 @@ export function Page({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[1540px] px-4 py-5 sm:px-6 xl:px-7 xl:py-6">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto w-full max-w-[1540px] px-4 pt-4 pb-6 sm:px-6 sm:py-5 xl:px-7 xl:py-6">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5">
         <div>
           <h1 className="text-[25px] font-semibold tracking-[-.04em] text-ink">{title}</h1>
-          {sub && <p className="mt-0.5 text-sm text-muted">{sub}</p>}
+          {sub && <p className="mt-1 text-[13px] leading-snug text-muted sm:text-sm">{sub}</p>}
         </div>
         {right}
       </div>

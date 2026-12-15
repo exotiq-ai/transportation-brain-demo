@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDown, Bot, CheckCircle2, ChevronRight, CircleSlash, Clock, Hand, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
+import { ArrowDown, Workflow, CheckCircle2, ChevronRight, CircleSlash, Clock, Hand, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
 import { AnswerTableView, DeniedCard, RichText, SimTag, SystemChip } from "@/components/shared/bits";
 import { Sheet } from "@/components/ui";
 import { actorName } from "@/lib/config";
@@ -36,9 +36,9 @@ const STATUS: Record<ToolStatus, { label: string; cls: string; Icon: typeof Chec
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <section className="grid grid-cols-[28px_1fr] gap-3">
+    <section className="grid grid-cols-[28px_minmax(0,1fr)] gap-3 max-md:gap-2 max-md:grid-cols-[24px_minmax(0,1fr)]">
       <div className="flex flex-col items-center">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line-strong bg-panel-2 text-xs font-semibold text-ink-2">{n}</div>
+        <div className="flex h-7 w-7 max-md:size-6 shrink-0 items-center justify-center rounded-full border border-line-strong bg-panel-2 text-xs font-semibold text-ink-2">{n}</div>
         <div className="mt-1 w-px flex-1 bg-line" />
       </div>
       <div className="min-w-0 pb-5">
@@ -57,13 +57,13 @@ function CallCard({ call, index }: { call: ToolResult<unknown>; index: number })
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
         <span className="text-[11px] font-semibold text-muted">{index + 1}</span>
         <SystemChip id={call.system} />
-        <code className="font-mono text-xs font-semibold text-ink">{call.toolId}</code>
+        <code className="font-mono text-xs font-semibold text-ink wrap-anywhere max-md:order-3 max-md:w-full">{call.toolId}</code>
         <span className="ml-auto flex items-center gap-2">
           <span className="inline-flex items-center gap-1 text-[11px] text-muted" title="Simulated latency"><Clock aria-hidden className="h-3 w-3" />{call.latencyMs} ms</span>
-          <SimTag />
+          <SimTag className="max-md:hidden" />
         </span>
       </div>
-      <div className="space-y-2 px-3 py-2.5">
+      <div className="space-y-2 px-3 py-2.5 max-md:[&_.text-xs]:text-[13px]">
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
           <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", st.cls)}><st.Icon aria-hidden className="h-3 w-3" />{st.label}</span>
           <span>{tool?.label}</span>
@@ -73,11 +73,11 @@ function CallCard({ call, index }: { call: ToolResult<unknown>; index: number })
         {call.message && <p className="rounded-md bg-panel-2 px-2.5 py-1.5 text-xs text-ink-2">{call.message}</p>}
         <div>
           <div className="text-[11px] font-medium text-muted">Arguments</div>
-          <pre className="mt-0.5 overflow-x-auto rounded-md bg-panel-2 px-2.5 py-1.5 font-mono text-[11px] text-ink-2">{JSON.stringify(call.args ?? {})}</pre>
+          <pre className="mt-0.5 whitespace-pre-wrap wrap-anywhere rounded-md bg-panel-2 px-2.5 py-1.5 font-mono text-[11px] text-ink-2">{JSON.stringify(call.args ?? {})}</pre>
         </div>
         {call.data !== undefined && (
           <details className="group">
-            <summary className="flex list-none items-center gap-1 text-[11px] font-medium text-accent">
+            <summary className="flex list-none items-center gap-1 text-[11px] max-md:text-[13px] max-md:min-h-10 font-medium text-accent">
               <ChevronRight aria-hidden className="h-3 w-3 transition-transform group-open:rotate-90" />Result preview
             </summary>
             <pre className="mt-1 max-h-64 overflow-auto rounded-md bg-panel-2 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-ink-2">{JSON.stringify(preview(call.data), null, 2)}</pre>
@@ -125,20 +125,20 @@ export function TraceDrawer() {
   const byId = new Map(trace?.calls.map((c) => [c.callId, c]));
   const ms = trace?.calls.reduce((a, c) => a + c.latencyMs, 0) ?? 0;
   return (
-    <Sheet open={!!trace} onOpenChange={(v) => !v && openTrace(null)} title="How the brain got this answer" testId="trace-drawer" width="max-w-2xl"
-      description={trace ? `${actorName(trace.actor)} · ${formatDateTime(trace.at)} · ${trace.calls.length} tool call${trace.calls.length === 1 ? "" : "s"} · ${(ms / 1000).toFixed(1)} s simulated` : undefined}>
+    <Sheet open={!!trace} onOpenChange={(v) => !v && openTrace(null)} title="Sources and permissions" testId="trace-drawer" width="max-w-2xl"
+      description={trace ? `${actorName(trace.actor)} · ${formatDateTime(trace.at)} · ${trace.calls.length} tool call${trace.calls.length === 1 ? "" : "s"} · ${(ms / 1000).toFixed(1)}s simulated` : undefined}>
       {trace && (
-        <div className="px-5 py-5">
+        <div className="p-5 max-md:px-3.5 max-md:py-4 wrap-anywhere">
           <div className="mb-5 flex items-center justify-between rounded-lg border border-sim/30 bg-sim-soft px-3 py-2 text-xs text-sim">
-            <span>Every call below ran against simulated data. No real system was touched.</span><SimTag />
+            <span>No live systems were accessed.</span><SimTag />
           </div>
           <Step n={1} title="Question or trigger">
             <p className="text-sm font-medium text-ink">{trace.trigger}</p>
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><Bot aria-hidden className="h-3.5 w-3.5" />Handled by {actorName(trace.actor)}</p>
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><Workflow aria-hidden className="h-3.5 w-3.5" />Handled by {actorName(trace.actor)}</p>
           </Step>
-          <Step n={2} title="Role it ran under">
+          <Step n={2} title="Access level">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-panel-2 px-2.5 py-1 text-xs font-semibold text-ink"><UserRound aria-hidden className="h-3.5 w-3.5" />{roleLabel(trace.role)}</span>
-            <p className="mt-1.5 text-xs text-muted">Every request carries a role. The gateway checks it before any system is called.</p>
+            <p className="mt-1.5 text-xs text-muted">The gateway checks this role before each call.</p>
           </Step>
           <Step n={3} title={`Tool calls (${trace.calls.length})`}>
             {trace.sentences ? (

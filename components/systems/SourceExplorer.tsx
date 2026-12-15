@@ -43,26 +43,42 @@ const groups = [
 ];
 export function SourceExplorer({
   filter,
+  compact,
   sensitive,
   select,
 }: {
   filter: BadgeKind | "";
+  compact: boolean;
   sensitive: boolean;
   select: (s: string) => void;
 }) {
   const jan = useSession((s) => s.january);
+  const sections = groups
+    .map(([title, ...ids]) => {
+      const sources = ids
+        .map((id) => config.systems.find((v) => v.id === id)!)
+        .filter((s) => {
+          const badges = (jan ? s.badgesAfterJanuary : undefined) ?? s.badges;
+          return !compact || !filter || badges.includes(filter);
+        });
+      return { title, sources };
+    })
+    .filter((group) => group.sources.length);
   return (
     <div data-testid="system-map" data-demo="system-map" className="reveal">
       <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1fr_.9fr]">
-        {groups.map(([title, ...ids]) => (
+        {!sections.length && (
+          <Card className="p-4 text-sm text-muted">No matching sources. Change the status or upgrade period.</Card>
+        )}
+        {sections.map(({ title, sources }) => (
           <div key={title} className={cn("min-w-0 space-y-3", title === "Requested" && "md:col-span-2 xl:col-auto")}>
             <Card className="overflow-hidden">
               <h2 className="flex items-center justify-between border-b border-line bg-panel-2 px-4 py-3 text-sm font-semibold">
                 {title}
-                <span className="text-xs font-medium text-muted">{ids.length}</span>
+                <span className="text-xs font-medium text-muted">{sources.length}</span>
               </h2>
-              {ids.map((id) => {
-                const s = config.systems.find((v) => v.id === id)!;
+              {sources.map((s) => {
+                const { id } = s;
                 const Icon = categoryIcon(s.category);
                 const badges = (jan ? s.badgesAfterJanuary : undefined) ?? s.badges;
                 const n = reads.filter((t) => t.system === s.id).length;
@@ -82,9 +98,9 @@ export function SourceExplorer({
                       <Icon className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-1 text-[13px] font-semibold">
+                      <span className="flex items-center justify-between gap-1 text-[13px] font-semibold max-lg:text-[15px]">
                         {s.name}
-                        <span className="text-[11px] font-normal text-muted">
+                        <span className="text-[11px] font-normal text-muted max-lg:shrink-0 max-lg:text-xs">
                           {n
                             ? n + " read" + (n > 1 ? "s" : "")
                             : s.access === "not_connected"
@@ -92,11 +108,24 @@ export function SourceExplorer({
                               : "Scope unknown"}
                         </span>
                       </span>
-                      <span className="mt-1 flex flex-wrap gap-1">
-                        {badges.map((b) => (
-                          <ConnBadge key={b} kind={b} />
-                        ))}
-                      </span>
+                      {compact ? (
+                        <span
+                          className={cn(
+                            "mt-0.5 block text-[13px] text-muted",
+                            jan && s.january && "text-good",
+                            badges.includes("Write-restricted") && "text-warn",
+                            sensitive && s.sensitive && "font-medium text-sim",
+                          )}
+                        >
+                          {badges.join(" · ")}
+                        </span>
+                      ) : (
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          {badges.map((b) => (
+                            <ConnBadge key={b} kind={b} />
+                          ))}
+                        </span>
+                      )}
                     </span>
                     <ChevronRight className="size-3.5 shrink-0 text-muted" />
                   </button>
@@ -127,7 +156,7 @@ export function SourceExplorer({
                 </p>
                 <Link
                   href="/review#requests"
-                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent"
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent max-lg:min-h-11 max-lg:text-sm"
                 >
                   Review missing inputs
                   <ArrowRight className="size-3.5" />
@@ -186,7 +215,7 @@ export function TryRead({ system, close }: { system: SystemConfig; close: () => 
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2 text-[11px] font-medium text-ink-2">
+          <div className="flex flex-wrap gap-2 text-[11px] font-medium text-ink-2 max-lg:text-xs">
             {route.map((r, i) => (
               <span className="flex items-center gap-2" key={r}>
                 {i > 0 && <ArrowRight className="size-3 text-accent" />}
@@ -204,7 +233,7 @@ export function TryRead({ system, close }: { system: SystemConfig; close: () => 
             </div>
             <select
               aria-label="Sample read"
-              className="mb-2 h-9 w-full rounded-md border border-line bg-panel px-2 text-[13px]"
+              className="mb-2 h-9 w-full rounded-md border border-line bg-panel px-2 text-[13px] max-lg:h-11 max-lg:text-base"
               value={id}
               onChange={(e) => setId(e.target.value)}
             >
@@ -218,7 +247,7 @@ export function TryRead({ system, close }: { system: SystemConfig; close: () => 
             <Button
               data-testid="system-test"
               disabled={busy}
-              className="mt-3 w-full text-xs"
+              className="mt-3 w-full text-xs max-lg:h-11 max-lg:text-[15px]"
               variant="primary"
               onClick={run}
             >
@@ -246,7 +275,7 @@ export function TryRead({ system, close }: { system: SystemConfig; close: () => 
             <Link
               href={path[1]}
               onClick={close}
-              className="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline max-lg:min-h-11 max-lg:text-[15px]"
             >
               {path[0]}
               <ArrowUpRight className="size-4" />
@@ -258,15 +287,22 @@ export function TryRead({ system, close }: { system: SystemConfig; close: () => 
   );
 }
 
-export function DesktopClients() {
+export function DesktopClients({ compact = false }: { compact?: boolean } = {}) {
   const [client, setClient] = useState(0);
   return (
-    <Card className="mb-4 grid items-center gap-4 p-4 text-xs md:grid-cols-[1fr_auto_1.4fr_auto_1.4fr]">
+    <Card
+      className={cn(
+        "mb-4 grid items-center gap-4 p-4 text-xs md:grid-cols-[1fr_auto_1.4fr_auto_1.4fr]",
+        compact && "mb-0 border-0 pt-0 text-[13px] shadow-none",
+      )}
+    >
       <div>
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-          <CircleCheck className="size-4 text-accent" />
-          Desktop clients
-        </h2>
+        {!compact && (
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+            <CircleCheck className="size-4 text-accent" />
+            Desktop clients
+          </h2>
+        )}
         <p className="mt-1 text-muted">
           The diagram links four clients to one MCP server. Desktop apps are shown for context only.
         </p>
@@ -278,7 +314,7 @@ export function DesktopClients() {
             key={name}
             aria-pressed={client === i}
             className={cn(
-              "rounded-md border p-2 font-medium",
+              "rounded-md border p-2 font-medium max-lg:min-h-11",
               client === i ? "border-accent bg-accent-soft text-accent" : "border-line hover:text-accent",
             )}
             onClick={() => setClient(i)}
@@ -291,7 +327,7 @@ export function DesktopClients() {
       <div>
         <p className="font-semibold">{config.desktopClients[client].name} desktop tools</p>
         <p className="mt-1 leading-relaxed text-muted">{config.desktopClients[client].tools.join(" · ")}</p>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+        <p className="mt-1.5 text-[11px] leading-relaxed text-muted max-lg:text-xs">
           Microsoft 365 includes Outlook, PowerPoint, Excel, Word, SharePoint and OneDrive. Access varies by client.
         </p>
       </div>

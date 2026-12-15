@@ -36,7 +36,8 @@ if (!css.includes("data:font/woff2") || css.includes("/_next/static/media/") || 
 }
 const protect = (s) => s.replace(/<\/script/gi, "<\\/script");
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#ffffff">
   <meta name="robots" content="noindex,nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'">
   <title>TruckingOS · Offline simulation</title>

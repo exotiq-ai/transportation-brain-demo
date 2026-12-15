@@ -1,7 +1,7 @@
 "use client";
 import { Background, Controls, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Brain, Database, Server, ShieldCheck, UserRound, Users } from "lucide-react";
+import { Network, Database, Server, ShieldCheck, UserRound, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Page } from "@/components/layout/AppShell";
@@ -9,6 +9,8 @@ import { categoryIcon, ConnBadge } from "@/components/shared/bits";
 import { Card, SegTabs, Sheet } from "@/components/ui";
 import { config, directorBySlug, type BadgeKind, type SystemConfig } from "@/lib/config";
 import { useSession } from "@/lib/store/session";
+import { useCompact } from "@/components/shared/useCompact";
+import { MobileArchitecture } from "./MobileArchitecture";
 import { DesktopClients, SourceExplorer, TryRead } from "./SourceExplorer";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +26,7 @@ const LAYERS: Record<string, { title: string; text: string; more: string }> = {
 const badgesOf = (s: SystemConfig, january: boolean) => (january && s.badgesAfterJanuary ? s.badgesAfterJanuary : s.badges);
 
 function Box({ data }: NodeProps<Node<NodeData>>) {
-  const Icon = data.kind === "system" ? categoryIcon(data.category ?? "") : data.kind === "layer" ? (data.title.startsWith("Data") ? Database : ShieldCheck) : data.kind === "brain" ? Brain : data.kind === "director" ? Server : data.title === "Owner" ? UserRound : Users;
+  const Icon = data.kind === "system" ? categoryIcon(data.category ?? "") : data.kind === "layer" ? (data.title.startsWith("Data") ? Database : ShieldCheck) : data.kind === "brain" ? Network : data.kind === "director" ? Server : data.title === "Owner" ? UserRound : Users;
   const layer = data.kind === "layer";
   return (
     <div data-testid={data.sysId ? `node-${data.sysId}` : undefined} className={cn(
@@ -48,6 +50,7 @@ const nodeTypes = { box: Box };
 
 export function SystemMap() {
   const [view,setView]=useState<"explorer"|"architecture">("explorer");
+  const compact = useCompact("(max-width: 1023px)");
   const router=useRouter();
   const role=useSession(s=>s.role);
   const january = useSession((s) => s.january);
@@ -78,7 +81,7 @@ export function SystemMap() {
     nodes.push({ id: "data", type: "box", position: { x: 370, y: midY - 60 }, data: { kind: "layer", title: "Data layer", sub: "KPIs defined once", selected: sel === "data", dim: !!filter && filter !== "Proposed" } });
     nodes.push({ id: "gateway", type: "box", position: { x: 620, y: midY - 60 }, data: { kind: "layer", title: "Gateway", sub: "Roles + audit", selected: sel === "gateway", dim: !!filter && filter !== "Proposed" } });
     nodes.push({ id: "ceo", type: "box", position: { x: 870, y: midY - 28 }, data: { kind: "brain", title: config.ceoAgent.name, sub: "Sees every director", dim: !!filter } });
-    edges.push({...edge("data","gateway"),animated:true,style:{stroke:"var(--accent)",strokeWidth:2}}, {...edge("gateway","ceo"),animated:true,style:{stroke:"var(--accent)",strokeWidth:2}});
+    edges.push({...edge("data","gateway"),style:{stroke:"var(--accent)",strokeWidth:2}}, {...edge("gateway","ceo"),style:{stroke:"var(--accent)",strokeWidth:2}});
     const dStart = midY - ((config.directors.length - 1) * 72) / 2 - 20;
     config.directors.forEach((d, i) => {
       nodes.push({ id: `d-${d.slug}`, type: "box", position: { x: 1100, y: dStart + i * 72 }, data: { kind: "director", title: d.name, sub: d.agents.length+" agents", dim: !!filter } });
@@ -94,19 +97,32 @@ export function SystemMap() {
   const layer = sel ? LAYERS[sel] : undefined;
   const allBadges: BadgeKind[] = ["Connected", "Via McLeod", "Upgrade in January", "Write-restricted", "Sensitive", "Requested", "Proposed"];
   return (
-    <Page title="System Map" sub="Inspect each source, try a simulated read or follow the data into a department." right={
-      <SegTabs label="System view" value={view} onChange={v=>{setView(v);setFilter("");}} tabs={[{id:"explorer",label:"Source explorer"},{id:"architecture",label:"Architecture"}]}/>
-    }>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <SegTabs label="When" value={january ? "after" : "today"} onChange={(v) => setJanuary(v === "after")} tabs={[{ id: "today", label: "Today" }, { id: "after", label: "After January upgrades" }]} />
-        <label className="flex items-center gap-1.5 text-sm text-ink-2">Status
-          <select data-testid="status-filter" value={filter} onChange={(e) => setFilter(e.target.value as BadgeKind | "")} className="h-8 rounded-md border border-line-strong bg-panel px-2 text-sm"><option value="">All</option>{allBadges.filter(b=>view==="architecture"||b!=="Proposed").map((b) => <option key={b}>{b}</option>)}</select>
-        </label>
-        <label className="flex items-center gap-1.5 text-sm text-ink-2"><input type="checkbox" data-testid="sensitivity-toggle" checked={sensitivity} onChange={(e) => setSensitivity(e.target.checked)} />Show data sensitivity</label>
-        <span className="ml-auto text-xs text-muted">Select a source for details.</span>
+    <Page title="System Map" sub={compact ? undefined : "Inspect each source, try a simulated read or follow the data into a department."} right={
+      <div className="max-lg:w-full max-lg:[&_[role=tablist]]:flex max-lg:[&_[role=tablist]]:rounded-xl max-lg:[&_[role=tab]]:rounded-lg max-lg:[&_[role=tab]]:min-h-11 max-lg:[&_[role=tab]]:flex-1">
+        <SegTabs label="System view" value={view} onChange={v=>{setView(v);setFilter("");}} tabs={[{id:"explorer",label:"Source explorer"},{id:"architecture",label:"Architecture"}]}/>
       </div>
-      <p className="mb-3 text-[13px] text-ink-2">Status reflects the shared diagram. Upgrade changes are illustrative and do not change the sample records.{january && <span className="ml-1 font-medium text-good">Showing the expected state after the upgrades. Green outlines mark what changes. Exactly what opens up is a discovery item.</span>}</p>
-      {view==="explorer"?<SourceExplorer select={setSel} filter={filter} sensitive={sensitivity}/>:<>
+    }>
+      <div className="mb-3 flex flex-wrap items-center gap-3 max-lg:gap-y-2 max-lg:[&_[role=tablist]]:w-full max-lg:[&_[role=tablist]]:rounded-xl max-lg:[&_[role=tab]]:rounded-lg max-lg:[&_[role=tab]]:min-h-11 max-lg:[&_[role=tab]]:flex-1">
+        <SegTabs label="When" value={january ? "after" : "today"} onChange={(v) => setJanuary(v === "after")} tabs={[{ id: "today", label: "Today" }, { id: "after", label: compact ? "After January" : "After January upgrades" }]} />
+        <label className="flex items-center gap-1.5 text-sm text-ink-2 max-lg:min-w-0 max-lg:flex-1">
+          <span className="max-lg:sr-only">Status</span>
+          <select data-testid="status-filter" value={filter} onChange={(e) => setFilter(e.target.value as BadgeKind | "")} className="h-8 rounded-md border border-line-strong bg-panel px-2 text-sm max-lg:h-11 max-lg:w-full max-lg:min-w-0 max-lg:rounded-lg max-lg:text-base">
+            <option value="">{compact ? "All statuses" : "All"}</option>
+            {allBadges.filter(b=>(view==="architecture" && !compact)||b!=="Proposed").map((b) => <option key={b}>{b}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm text-ink-2 max-lg:min-h-11">
+          <input type="checkbox" data-testid="sensitivity-toggle" checked={sensitivity} onChange={(e) => setSensitivity(e.target.checked)} className="accent-accent max-lg:size-5" />
+          {compact ? "Flag sensitive" : "Show data sensitivity"}
+        </label>
+        {!compact && <span className="ml-auto text-xs text-muted">Select a source for details.</span>}
+      </div>
+      {compact ? january && <p className="mb-3 text-[13px] text-muted">Green marks expected upgrades. Sample records stay the same.</p> : (
+        <p className="mb-3 text-[13px] text-ink-2">Status reflects the shared diagram. Upgrade changes are illustrative and do not change the sample records.{january && <span className="ml-1 font-medium text-good">Showing the expected state after the upgrades. Green outlines mark what changes. Exactly what opens up is a discovery item.</span>}</p>
+      )}
+      {view==="explorer"?<SourceExplorer compact={compact} select={setSel} filter={filter} sensitive={sensitivity}/>:compact ? (
+        <MobileArchitecture filter={filter} sensitivity={sensitivity} select={setSel} />
+      ) : <>
       <DesktopClients/>
       <h2 className="mb-2 text-base font-semibold">Proposed architecture</h2>
       <Card data-demo="system-map" data-testid="system-map" className="h-[720px] overflow-hidden">

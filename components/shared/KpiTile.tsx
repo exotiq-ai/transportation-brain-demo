@@ -8,7 +8,7 @@ export function KpiTile({ tile }: { tile: KpiTileData }) {
   const flat = tile.delta.startsWith("Flat") || /^[+-]?\$?0\.0+\b/.test(tile.delta);
   const Arrow = flat ? Minus : tile.delta.startsWith("-") ? ArrowDownRight : ArrowUpRight;
   const good = tile.status === "on_target";
-  const tint = good ? "#0fad87" : tile.status === "off_target" ? "#eb6544" : "#4175f8";
+  const tint = good ? "var(--good)" : tile.status === "off_target" ? "var(--bad)" : "var(--accent)";
   const lo = Math.min(...tile.series),
     range = Math.max(...tile.series) - lo || 1;
   const points = tile.series.map((n, i) => [2 + (i * 78) / (tile.series.length - 1), 29 - (24 * (n - lo)) / range]);
@@ -19,9 +19,9 @@ export function KpiTile({ tile }: { tile: KpiTileData }) {
       href={tile.href}
       title={tile.sub}
       data-testid={`kpi-${tile.id}`}
-      className="group block rounded-xl border border-line bg-panel p-3 shadow-[0_1px_3px_#111c3210] transition hover:-translate-y-0.5 hover:border-accent/60 xl:p-4"
+      className="kpi-entry group block border-line bg-panel transition hover:border-accent/60 md:rounded-xl md:border md:p-3 xl:p-4"
     >
-      <div className="flex items-center justify-between gap-1 text-xs font-medium text-ink-2 xl:text-[13px]">
+      <div className="kpi-label flex items-center justify-between gap-1 text-xs font-medium text-ink-2 xl:text-[13px]">
         {tile.label}
         <span
           className={cn(
@@ -31,7 +31,7 @@ export function KpiTile({ tile }: { tile: KpiTileData }) {
           title={good ? "On target" : tile.status === "watch" ? "Watch" : "Off target"}
         />
       </div>
-      <div className="my-2.5 flex items-end justify-between gap-1">
+      <div className="kpi-metric my-2.5 flex items-end justify-between gap-1">
         <div
           className="text-[24px] leading-none font-semibold tracking-[-.05em] text-ink xl:text-[29px]"
           data-testid={`kpi-${tile.id}-value`}
@@ -59,13 +59,13 @@ export function KpiTile({ tile }: { tile: KpiTileData }) {
           <circle cx="80" cy={points.at(-1)?.[1]} r="3" fill={tint} stroke="var(--panel)" strokeWidth="1" />
         </svg>
       </div>
-      <div className="flex items-center gap-1 text-[11px] text-muted">
+      <div className="kpi-target flex items-center gap-1 text-[11px] text-muted">
         <span className={cn("font-medium", good ? "text-good" : tile.status === "watch" ? "text-warn" : "text-bad")}>
           {tile.target}
         </span>
         <span className="hidden text-muted 2xl:inline">· {tile.period}</span>
       </div>
-      <div className="mt-1 flex items-center gap-1 text-[10px] text-muted xl:text-[11px]">
+      <div className="kpi-delta mt-1 flex items-center gap-1 text-[10px] text-muted xl:text-[11px]">
         <Arrow className={cn("size-3.5 shrink-0", flat ? "text-muted" : tile.deltaGood ? "text-good" : "text-bad")} />
         {flat ? (tile.delta.includes("this week") ? "Flat vs. this week" : "Flat vs. last week") : tile.delta}
       </div>

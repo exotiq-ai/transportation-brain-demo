@@ -1,7 +1,21 @@
 "use client";
-import { Crosshair, Layers3, LocateFixed, Maximize2, Minus, Pause, Play, Plus, RotateCcw, Truck } from "lucide-react";
+import {
+  Crosshair,
+  Layers3,
+  LocateFixed,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Truck,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Sheet } from "@/components/ui";
+import { useCompact } from "@/components/shared/useCompact";
 import { config } from "@/lib/config";
 import { basePoints } from "@/lib/geo/routes";
 import { position, signal, statusNames, type FleetUnit, type Lens } from "@/lib/kpi/fleet";
@@ -25,6 +39,8 @@ import {
 type Props = {
   units: FleetUnit[];
   compact?: boolean;
+  onExpand?: () => void;
+  expanded?: boolean;
   wall?: Lens;
   suspended?: boolean;
   selected?: FleetUnit;
@@ -52,6 +68,8 @@ const clock = (minutes: number) => formatTime(DEMO_NOW.getTime() + Math.round(mi
 export function FleetMap({
   units,
   compact,
+  onExpand,
+  expanded,
   wall,
   suspended,
   selected,
@@ -61,6 +79,7 @@ export function FleetMap({
   onHub,
   onTime,
 }: Props) {
+  const handheld = useCompact("(max-width: 1023px)");
   const back = useRef<HTMLCanvasElement>(null);
   const front = useRef<HTMLCanvasElement>(null);
   const [layers, setLayers] = useState(initialLayers);
@@ -138,8 +157,8 @@ export function FleetMap({
     let old = settings.current;
     const regional = () => ({
       x: -200,
-      y: compact ? 160 : isWall ? 340 : 750,
-      scale: Math.min((w - 60) / 10800, (h - (compact ? 80 : isWall ? 214 : 140)) / 9650),
+      y: compact ? 160 : isWall ? 340 : w < 600 ? 920 : 750,
+      scale: Math.min((w - 60) / 10800, (h - (compact ? (w < 600 ? 72 : 80) : isWall ? 214 : 140)) / 9650),
     });
     const fit = (mode: Command) => {
       const { selected, hub } = settings.current;
@@ -282,7 +301,7 @@ export function FleetMap({
     let start: { x: number; y: number; cam: Camera } | undefined;
     const pick = (e: PointerEvent) => {
       let hit: Hit | undefined,
-        dist = 12;
+        dist = e.pointerType === "touch" ? 21 : 12;
       for (const item of hits) {
         const d = Math.hypot(item.x - e.offsetX, item.y - e.offsetY);
         if (d <= dist) {
@@ -292,12 +311,43 @@ export function FleetMap({
       }
       return hit;
     };
+    // Track a two-finger gesture in world coordinates so the road beneath
+    // the midpoint stays pinned while the user pinches and pans.
+    const pointers = new Map<number, [number, number]>();
+    let pinch: { d: number; x: number; y: number; scale: number } | undefined;
+    const pair = () => {
+      const [a, b] = Array.from(pointers.values());
+      return {
+        x: (a[0] + b[0]) / 2 - w / 2,
+        y: (a[1] + b[1]) / 2 - h / 2,
+        d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])),
+      };
+    };
     const down = (e: PointerEvent) => {
+      if (!cam.scale) return;
       top.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
+      if (pointers.size >= 2) {
+        start = undefined;
+        const { x, y, d } = pair();
+        pinch = { d, x: cam.x + x / cam.scale, y: cam.y + y / cam.scale, scale: cam.scale };
+        tracking(false);
+        setHover(undefined);
+        return;
+      }
       start = { x: e.offsetX, y: e.offsetY, cam };
       setHover(undefined);
     };
     const move = (e: PointerEvent) => {
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
+      if (pinch && pointers.size >= 2) {
+        const { x, y, d } = pair();
+        const scale = limit((pinch.scale * d) / pinch.d, 0.012, 0.68);
+        cam = target = constrain({ x: pinch.x - x / scale, y: pinch.y - y / scale, scale });
+        dirty = true;
+        return;
+      }
+      if (e.pointerType === "touch" && !start) return;
       if (start) {
         const dx = e.offsetX - start.x,
           dy = e.offsetY - start.y;
@@ -313,6 +363,8 @@ export function FleetMap({
       setHover(item);
     };
     const up = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = undefined;
       if (start && Math.hypot(e.offsetX - start.x, e.offsetY - start.y) < 5) {
         const item = pick(e);
         if (item?.unit) settings.current.onUnit(item.unit);
@@ -325,7 +377,9 @@ export function FleetMap({
     top.onpointerdown = down;
     top.onpointermove = move;
     top.onpointerup = up;
-    top.onpointercancel = () => {
+    top.onpointercancel = (e) => {
+      pointers.delete(e.pointerId);
+      pinch = undefined;
       start = undefined;
     };
     top.onpointerleave = () => setHover(undefined);
@@ -362,15 +416,22 @@ export function FleetMap({
   return (
     <div
       data-testid="fleet-map"
-      className="relative isolate h-full min-h-[300px] overflow-hidden bg-[#142335] text-white"
+      className={cn(
+        "relative isolate h-full overflow-hidden bg-[#142335] text-white",
+        compact ? "overview-map" : "tracking-map",
+      )}
     >
       <canvas ref={back} aria-hidden className="absolute inset-0 h-full w-full" />
       <canvas
         ref={front}
         aria-label="Simulated fleet positions. Drag to pan, click a truck or hub, or use the fleet directory."
-        className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
+        className={cn(
+          "absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing",
+          compact && "max-md:pointer-events-none",
+        )}
       />
       <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_100px_#030c1d55]" />
+      {compact && <Link aria-label="Explore fleet" href="/fleet" className="absolute inset-0 touch-pan-y md:hidden" />}
       {compact && (
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-[#09172ae6] to-transparent px-4 pt-3.5 pb-8">
           <span className="flex items-center gap-2 text-sm font-semibold">
@@ -387,7 +448,10 @@ export function FleetMap({
         </div>
       )}
       <div
-        className={cn("absolute right-3 flex flex-col gap-1.5", wall ? "top-24 right-6" : compact ? "top-16" : "top-3")}
+        className={cn(
+          "absolute right-3 flex flex-col gap-1.5",
+          wall ? "top-24 right-6" : compact ? "top-16 max-md:hidden" : "top-3 map-tools",
+        )}
       >
         <button
           className={cn(mapButton, popover && "bg-blue-600")}
@@ -418,7 +482,54 @@ export function FleetMap({
           <Crosshair className={icon} />
         </button>
       </div>
-      {popover && (
+      {handheld && !wall && !compact && (
+        <Sheet open={popover} onOpenChange={setPopover} title="Map layers">
+          <div className="px-4 pb-4 text-ink">
+            <p className="pt-4 pb-2 text-xs font-semibold text-muted">Hub performance</p>
+            <div className="grid grid-cols-2 gap-2">
+              {Object.entries(lenses).map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-pressed={lens === key}
+                  className={cn(
+                    "min-h-11 rounded-xl border text-sm font-semibold",
+                    key === lens ? "border-accent bg-accent-soft text-accent" : "border-line",
+                  )}
+                  onClick={() => {
+                    setLens(key as Lens);
+                    setLayers({ ...layers, hubs: true });
+                    command.current("home");
+                    setPopover(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 divide-y divide-line">
+              {Object.entries(layerNames).map(([key, label]) => (
+                <label key={key} className="flex min-h-12 items-center justify-between text-[15px] font-medium">
+                  {label}
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="toggle"
+                    checked={layers[key as keyof Layers]}
+                    onChange={(e) => setLayers({ ...layers, [key]: e.target.checked })}
+                  />
+                </label>
+              ))}
+            </div>
+            <button
+              className="mt-2 h-11 w-full rounded-xl bg-accent text-sm font-semibold text-accent-ink"
+              onClick={() => setPopover(false)}
+            >
+              Done
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {popover && (!handheld || !!wall || !!compact) && (
         <div
           className={cn(
             "absolute z-10 w-48 rounded-xl border border-white/15 bg-[#132237]/95 p-3 shadow-xl backdrop-blur-md",
@@ -460,12 +571,21 @@ export function FleetMap({
         </div>
       )}
       {!compact && !wall && (
-        <div className="absolute top-3 left-3 flex gap-2">
+        <div className="map-switches absolute top-3 left-3 flex gap-2">
+          {onExpand && (
+            <button
+              aria-label={expanded ? "Exit full screen" : "Full screen map"}
+              className={cn(mapButton, "lg:hidden")}
+              onClick={onExpand}
+            >
+              {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            </button>
+          )}
           {!selected && (
             <select
               value={lens}
               aria-label="Hub performance"
-              className={cn(mapButton, "flex w-auto max-w-[130px] cursor-pointer px-2 text-xs font-medium")}
+              className={cn(mapButton, "hidden w-auto max-w-[130px] cursor-pointer px-2 text-xs font-medium lg:flex")}
               onChange={(e) => {
                 setLens(e.target.value as Lens);
                 setLayers({ ...layers, hubs: true });
@@ -480,10 +600,14 @@ export function FleetMap({
             </select>
           )}
           <button
-            className={cn(mapButton, "flex w-auto items-center gap-2 px-3 text-xs font-medium")}
+            className={cn(
+              mapButton,
+              "flex w-auto items-center gap-2 px-3 text-xs font-medium",
+              selected && "max-lg:hidden",
+            )}
             onClick={() => command.current(wide ? "home" : "wide")}
           >
-            <Maximize2 className="size-3.5" />
+            <Maximize2 className="hidden size-3.5 lg:block" />
             {wide ? "Regional view" : "All corridors"}
           </button>
           {selected && (
@@ -526,7 +650,7 @@ export function FleetMap({
       )}
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 flex flex-col gap-2 px-4 pb-3",
+          "map-timeline absolute inset-x-0 bottom-0 flex flex-col gap-2 px-4 pb-3",
           compact ? "bg-gradient-to-t from-[#061324] via-[#0a172abe] to-transparent pt-6" : "pt-2",
         )}
       >
@@ -538,12 +662,13 @@ export function FleetMap({
         >
           {compact && (
             <button
-              className={cn(mapButton, "mr-auto flex h-7 w-auto gap-1.5 px-2 text-[11px]")}
+              className={cn(mapButton, "mr-auto flex h-7 w-auto gap-1.5 px-2 text-[11px] max-md:h-8")}
               aria-label={playing ? "Pause playback" : "Start playback"}
               onClick={play}
             >
               {playing ? <Pause className="size-3 fill-current" /> : <Play className="size-3 fill-current" />}
-              {clock(now)} · {speed}×
+              {clock(now)}
+              <span className="hidden min-[410px]:inline"> · {speed}×</span>
             </button>
           )}
           {lens !== "dispatch" && (
@@ -561,6 +686,11 @@ export function FleetMap({
                     <span className="hidden sm:inline">On schedule</span>
                     <span className="sm:hidden">Loaded</span>
                   </>
+                ) : id === "late" ? (
+                  <>
+                    <span className="md:hidden">Late</span>
+                    <span className="hidden md:inline">{statusNames[id]}</span>
+                  </>
                 ) : (
                   statusNames[id]
                 )}
@@ -568,7 +698,7 @@ export function FleetMap({
             ))}
         </div>
         {!compact && (
-          <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-[#0c1c2fe8] px-3 py-2.5 shadow-lg backdrop-blur-md">
+          <div className="map-playback flex items-center gap-3 rounded-xl border border-white/15 bg-[#0c1c2fe8] px-3 py-2.5 shadow-lg backdrop-blur-md">
             <button
               onClick={play}
               className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-blue-950"

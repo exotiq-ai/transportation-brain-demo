@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PricingPortfolio } from "@/components/directors/PricingPortfolio";
 import { AgentPanel } from "@/components/directors/AgentPanel";
 import { Page, RoleNotAllowed } from "@/components/layout/AppShell";
+import { useCompact } from "@/components/shared/useCompact";
 import { SystemChip } from "@/components/shared/bits";
 import { Button, Card, Sheet, Skeleton } from "@/components/ui";
 import { coveredLanes, laneEvidence, loadPricing, queuePrices } from "@/lib/agents/plans/pricing";
@@ -21,6 +22,7 @@ import { dayLabel, weekRange } from "@/lib/time";
 import { useData } from "@/lib/useData";
 import { cn } from "@/lib/utils";
 
+const compactQuery = "(max-width: 1023px)";
 const k = config.kpis.premiumLane;
 const defaults = { marketPct: 100, retainedPct: 100 };
 const moneyChange = (v: number) => `${v > 0 ? "+" : ""}${usd(v)}`;
@@ -41,8 +43,8 @@ function PricingWorkspace() {
   const [portfolio, setPortfolio] = useState(false);
   const openTrace = useSession((s) => s.openTrace);
   return (
-    <Page title="Pricing & revenue" sub={`Contract rates against DAT · Four weeks ending ${dayLabel(-1)}`}
-      right={data && <div className="flex flex-wrap items-center gap-2">
+    <Page title="Pricing & revenue" sub={`Contracts vs. DAT · Four weeks ending ${dayLabel(-1)}`}
+      right={data && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-lg:[&>button]:h-11 max-lg:[&>button]:rounded-xl max-sm:[&>button]:flex-1">
         <Button onClick={() => setPortfolio(true)} data-testid="pricing-portfolio-open"><Route className={icon} />Margin by lane</Button>
         <Button onClick={() => openTrace(data.traceId)}><FileSearch className={icon} />Show inputs</Button>
         <Link className="hidden items-center gap-1 text-[13px] font-medium text-accent hover:underline sm:inline-flex" href="/approvals">Approvals <ArrowUpRight className={icon} /></Link>
@@ -56,6 +58,7 @@ function PricingWorkspace() {
 }
 
 function PricingBoard({ book }: { book: PricingBook }) {
+  const compact = useCompact(compactQuery);
   const approvals = useApprovalsStore((s) => s.approvals);
   const openTrace = useSession((s) => s.openTrace);
   const all = book.lanes.map((l) => l.laneId);
@@ -77,25 +80,27 @@ function PricingBoard({ book }: { book: PricingBook }) {
   const receiptApproval = approvals.find((a) => a.id === receipt?.id);
 
   return (
-    <div className="space-y-4" data-demo="pricing" data-testid="pricing-scenario">
-      <Card className="grid min-w-0 lg:grid-cols-[minmax(0,1.7fr)_minmax(288px,1fr)]">
-        <div className="min-w-0 p-5 xl:px-6">
+    <div className="space-y-3 lg:space-y-4" data-demo="pricing" data-testid="pricing-scenario">
+      <Card id="rate-scenario" className="grid min-w-0 scroll-mt-16 lg:grid-cols-[minmax(0,1.7fr)_minmax(288px,1fr)]">
+        <div className="min-w-0 px-4 pt-2 lg:p-5 xl:px-6">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <h2 className="text-sm font-semibold">Annual revenue change</h2>
-            <span className="text-xs text-muted">{lanesLabel(selected.length)} selected</span>
+            <h2 className="text-[15px] font-semibold lg:text-sm">Annual revenue change</h2>
+            <span className="hidden text-xs text-muted lg:block">{lanesLabel(selected.length)} selected</span>
+            <button type="button" onClick={() => document.getElementById("premium-lanes")?.scrollIntoView({ block: "start" })}
+              className="flex h-11 items-center gap-0.5 text-[13px] font-medium text-accent lg:hidden">{selected.length} selected <ChevronDown size={14} /></button>
           </div>
           {selected.length ? (
             <>
-              <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
+              <div className="flex flex-wrap items-baseline gap-x-3 lg:mt-2">
                 <strong data-testid="pricing-delta" className={cn("text-[30px] leading-tight font-semibold tracking-tight xl:text-[36px]", scenario.delta < 0 && "text-bad")}>{moneyChange(scenario.delta)}</strong>
-                <span className={cn("text-[13px] font-medium", scenario.delta >= 0 ? "text-good" : "text-bad")}>{signed(scenario.laneLift, 1, "%")} on selected lanes</span>
+                <span className={cn("text-[13px] font-medium", scenario.delta >= 0 ? "text-ink-2 lg:text-good" : "text-bad")}>{signed(scenario.laneLift, 1, "%")}<span className="hidden lg:inline"> on selected lanes</span></span>
               </div>
-              <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-                <button aria-expanded={showGap} onClick={() => setShowGap(!showGap)} className="inline-flex items-center gap-1 text-accent hover:underline">
+              <div className="mt-1 flex flex-col gap-x-5 text-[13px] text-muted lg:flex-row lg:flex-wrap lg:gap-y-1 lg:text-xs">
+                <button aria-expanded={showGap} onClick={() => setShowGap(!showGap)} className="inline-flex items-center gap-1 text-accent hover:underline max-lg:order-last max-lg:h-11">
                   Fleet lift <b className="font-semibold">{signed(scenario.fleetLift, 2, "%")}</b> · Goal {config.kpis.revenueLift.min}–{config.kpis.revenueLift.max}%
                   <ChevronDown className={cn("size-3 transition-transform", showGap && "rotate-180")} />
                 </button>
-                <span>Est. lane margin <b className="font-semibold text-ink">{pct(scenario.oldMargin)} → {pct(scenario.newMargin)}</b></span>
+                <span className="max-lg:flex max-lg:items-center max-lg:gap-2">Est. lane margin <b className="font-semibold text-ink">{pct(scenario.oldMargin)} → {pct(scenario.newMargin)}</b></span>
               </div>
               {showGap && (
                 <div className="mt-3 space-y-1 rounded-lg bg-panel-2 p-3 text-xs text-ink-2">
@@ -109,26 +114,26 @@ function PricingBoard({ book }: { book: PricingBook }) {
                   ))}
                 </div>
               )}
-              <Sensitivity scenario={scenario} value={terms.retainedPct} onChange={(retainedPct) => setTerms({ ...terms, retainedPct })} />
+              {!compact && <Sensitivity scenario={scenario} value={terms.retainedPct} onChange={(retainedPct) => setTerms({ ...terms, retainedPct })} />}
             </>
           ) : (
-            <div className="mt-4 flex min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line-strong text-sm text-muted">
+            <div className="my-3 flex min-h-28 lg:my-0 lg:mt-4 lg:min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line-strong text-sm text-muted">
               Select lanes to compare rates and volume.
-              <Button size="sm" onClick={() => setSelected(all)}>Select all lanes</Button>
+              <Button size="sm" className="max-lg:h-11" onClick={() => setSelected(all)}>Select all lanes</Button>
             </div>
           )}
         </div>
-        <div className="flex flex-col justify-between gap-4 border-t border-line p-5 lg:border-t-0 lg:border-l xl:px-6">
+        <div className="flex flex-col justify-between gap-2 border-t border-line px-4 pb-4 lg:gap-4 lg:border-t-0 lg:border-l lg:p-5 xl:px-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Rate scenario</h2>
-            <button className="inline-flex items-center gap-1 text-xs text-muted hover:text-accent" onClick={reset}><RotateCcw className="size-3" />Reset</button>
+            <h2 className="text-sm font-semibold"><span className="lg:hidden">Quote as a share of DAT</span><span className="hidden lg:inline">Rate scenario</span></h2>
+            <button className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline max-lg:h-11 lg:text-xs lg:text-muted" onClick={reset}><RotateCcw className="size-3" />Reset</button>
           </div>
           <div>
-            <div className={caption}>Quote as a share of DAT</div>
-            <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Quote as a share of DAT">
+            <div className="hidden text-xs font-medium text-muted lg:block">Quote as a share of DAT</div>
+            <div className="-mt-2 grid grid-cols-3 gap-2 lg:mt-2" role="group" aria-label="Quote as a share of DAT">
               {[95, 100, 105].map((v, i) => (
                 <button type="button" key={v} aria-pressed={terms.marketPct === v} onClick={() => setTerms({ ...terms, marketPct: v })}
-                  className={cn("rounded-lg border py-2 text-xs font-medium transition-colors hover:border-accent",
+                  className={cn("rounded-xl border py-1.5 text-[13px] font-medium transition-colors hover:border-accent active:bg-panel-2 lg:rounded-lg lg:py-2 lg:text-xs",
                     terms.marketPct === v ? "border-accent bg-accent-soft text-accent" : "border-line text-ink-2")}>
                   {["Below", "Market", "Premium"][i]}
                   <span className="mt-0.5 block text-sm font-semibold">{v}%</span>
@@ -136,41 +141,94 @@ function PricingBoard({ book }: { book: PricingBook }) {
               ))}
             </div>
           </div>
-          <label className="block">
+          <label className="block max-lg:pt-1">
             <span className="flex items-baseline justify-between gap-2">
-              <span className={caption}>Volume retained</span>
-              <span className="text-sm font-semibold">{terms.retainedPct}%</span>
+              <span className="text-[13px] font-medium text-ink-2 lg:text-xs lg:text-muted">Volume retained</span>
+              <span className="text-[15px] font-semibold lg:text-sm">{terms.retainedPct}%</span>
             </span>
-            <input type="range" aria-label="Volume retained" aria-valuetext={`${terms.retainedPct}%`} min={80} max={100} step={1} value={terms.retainedPct}
-              onChange={(e) => setTerms({ ...terms, retainedPct: Number(e.target.value) })} className="mt-1 block w-full cursor-pointer accent-accent" />
+            <span className="relative block">
+              {compact && selected.length > 0 && <RetentionCurve scenario={scenario} value={terms.retainedPct} />}
+              <input type="range" aria-label="Volume retained" aria-valuetext={`${terms.retainedPct}%`} min={80} max={100} step={1} value={terms.retainedPct}
+              onChange={(e) => setTerms({ ...terms, retainedPct: Number(e.target.value) })} className={cn("relative block w-full cursor-pointer accent-accent max-lg:h-11 lg:mt-1 max-lg:[&::-webkit-slider-thumb]:scale-125",
+                selected.length > 0 && "max-lg:-mt-3")} />
+            </span>
+            <span className="-mt-2 flex justify-between text-xs text-muted lg:hidden">
+              <span>80%</span>
+              {selected.length > 0 && <span className={cn(scenario.delta < 0 && "font-medium text-bad")}>Break-even at {pct(scenario.breakEven)}</span>}
+              <span>100%</span>
+            </span>
           </label>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-muted">{lanesLabel(eligible.length)} available</span>
-            {available.length ? <Button className="lg:max-xl:w-full" variant="primary" data-testid="pricing-review" disabled={!eligible.length} onClick={() => setReview(true)}>
+          <div className="flex flex-wrap items-center justify-between gap-2 max-lg:mt-2">
+            <span className="text-[13px] text-muted lg:text-xs">{lanesLabel(eligible.length)} available</span>
+            {available.length ? <Button className="max-lg:h-11 max-lg:rounded-xl lg:max-xl:w-full" variant="primary" data-testid="pricing-review" disabled={!eligible.length} onClick={() => setReview(true)}>
               Review proposal <ArrowRight className={icon} />
-            </Button> : <Link href="/approvals" className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">View decisions <ArrowRight className={icon} /></Link>}
+            </Button> : <Link href="/approvals" className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline max-lg:min-h-11">View decisions <ArrowRight className={icon} /></Link>}
           </div>
         </div>
       </Card>
 
       {receipt && receiptApproval && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-good/25 bg-good-soft px-4 py-3 text-[13px] text-good">
+        <div role="status" className="flex flex-wrap items-center gap-x-3 rounded-xl border border-good/25 bg-good-soft px-4 pt-3 pb-1 text-[13px] text-good lg:gap-3 lg:rounded-lg lg:pb-3">
           <CheckCircle2 className="size-4" />
-          <span className="flex-1"><b>{receipt.id}</b> · {receiptApproval.status.replaceAll("_", " ")}. No rates changed.</span>
-          <button className="font-medium hover:underline" onClick={() => openTrace(receipt.traceId)}>Show work</button>
-          <Link className="font-medium hover:underline" href="/approvals">Open approvals →</Link>
+          <span className="flex-1 max-lg:basis-[calc(100%-2rem)]"><b>{receipt.id}</b> · {receiptApproval.status.replaceAll("_", " ")}. No rates changed.</span>
+          <button className="font-medium hover:underline max-lg:min-h-11" onClick={() => openTrace(receipt.traceId)}>Show work</button>
+          <Link className="flex items-center font-medium hover:underline max-lg:ml-auto max-lg:min-h-11" href="/approvals">Open approvals →</Link>
         </div>
       )}
 
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div>
-            <h2 className="text-sm font-semibold">Premium lanes</h2>
-            <p className="mt-0.5 text-xs text-muted">Above {k.minOnTime}% on time and below {k.maxRateIndex}% of market. Click a lane for customer detail.</p>
+      <Card id="premium-lanes" className="scroll-mt-16 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-1 px-4 pt-4 lg:gap-3 lg:px-5 lg:pb-4">
+          <div className="max-lg:w-full">
+            <h2 className="text-base font-semibold lg:text-sm">Premium lanes</h2>
+            <p className="mt-0.5 text-xs text-muted">Above {k.minOnTime}% on time and below {k.maxRateIndex}% of market.<span className="hidden lg:inline"> Click a lane for customer detail.</span></p>
           </div>
-          {available.length > 0 && available.length < all.length && <Button size="sm" onClick={() => setSelected(available)}>Select {available.length} without proposals</Button>}
+          {compact && <label className="flex min-h-11 items-center gap-2 text-[13px] font-medium">
+            <input type="checkbox" aria-label="Select all premium lanes" checked={complete}
+              ref={(el) => { if (el) el.indeterminate = !complete && selected.length > 0; }}
+              onChange={() => setSelected(complete ? [] : all)} className="size-5 accent-accent" />
+            All {all.length}
+          </label>}
+          {available.length > 0 && available.length < all.length && <Button size="sm" className="max-lg:h-11 max-lg:border-none max-lg:px-0 max-lg:text-[13px] max-lg:text-accent" onClick={() => setSelected(available)}>Select {available.length} without proposals</Button>}
         </div>
-        <div className="overflow-x-auto">
+        {compact ? (
+          <>
+            <ul className="divide-y divide-line border-y border-line">
+              {scenario.quotes.map(l => {
+                const on = selected.includes(l.laneId);
+                const draft = covered.get(l.laneId);
+                return (
+                  <li key={l.laneId} className="flex items-stretch">
+                    <label className="flex w-11 shrink-0 items-center justify-center pl-2">
+                      <input type="checkbox" aria-label={`Include ${l.lane}`} checked={on} onChange={() => toggle(l.laneId)} className="size-5 accent-accent" />
+                    </label>
+                    <button type="button" aria-label={`Inspect ${l.lane}`} onClick={() => setDetailId(l.laneId)}
+                      className="flex min-w-0 flex-1 items-center gap-0.5 py-3 pr-2 text-left active:bg-panel-2">
+                      <span className="min-w-0 flex-1 space-y-1">
+                        <span className={cn("flex flex-wrap items-center justify-between gap-x-1 text-[15px] font-medium", !on && "text-muted")}>
+                          <span>{l.originHub} → {l.destination}</span>
+                          <span className={cn("text-[13px] font-semibold min-[390px]:text-sm", on && l.delta < 0 && "text-bad")}>{on ? moneyChange(l.delta) : "—"}</span>
+                        </span>
+                        <span className="flex flex-wrap items-center justify-between gap-x-1 text-xs text-muted">
+                          <span>{usd2(l.revenuePerMile)} → {usd2(l.proposedRate)}/mi</span>
+                          {draft ? <span className="font-medium capitalize">{draft.status.replaceAll("_", " ")}</span> : <span>{pct(l.onTime4wk)} on time</span>}
+                        </span>
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+              <button className="min-h-11 text-left" onClick={() => document.getElementById("rate-scenario")?.scrollIntoView({ block: "start" })}>
+                <span className="block text-xs text-accent">Edit {lanesLabel(selected.length)} ↑</span>
+                <span className={cn("block text-base font-semibold", scenario.delta < 0 && "text-bad")}>{moneyChange(scenario.delta)}<span className="text-xs font-normal text-muted"> / yr</span></span>
+              </button>
+              {available.length ? <Button className="h-11 rounded-xl" disabled={!eligible.length} onClick={() => setReview(true)}>Review {lanesLabel(eligible.length)} <ArrowRight className={icon} /></Button>
+                : <Link href="/approvals" className="text-sm font-medium text-accent">View decisions →</Link>}
+            </div>
+          </>
+        ) : <div className="overflow-x-auto">
           <table className="w-full text-right text-[13px] whitespace-nowrap">
             <thead className="border-t border-line bg-panel-2 text-xs text-muted">
               <tr className="[&>th]:px-2 [&>th]:py-2.5 [&>th]:font-medium">
@@ -211,17 +269,17 @@ function PricingBoard({ book }: { book: PricingBook }) {
               })}
             </tbody>
           </table>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-5 py-3 text-xs text-muted">
+        </div>}
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-4 py-3 text-xs text-muted lg:px-5">
           <SystemChip id="mcleod" /><SystemChip id="dat" /><SystemChip id="onprem_sql" />
-          <span className="ml-auto">Full market gap before rounding · <b className="font-semibold text-ink">{usd(book.marketGap)}/yr</b></span>
+          <span className="lg:ml-auto">Full market gap before rounding · <b className="font-semibold text-ink">{usd(book.marketGap)}/yr</b></span>
         </div>
       </Card>
 
       <div className="flex flex-wrap items-start justify-between gap-4 text-xs text-muted">
         <p className="max-w-2xl leading-relaxed">Quotes round to cents. Annual projections repeat four weeks of loaded miles 13 times. Estimated margin uses the fleet’s {usd2(book.cpm)}/mi month-to-date cost on all miles, including empty trips. Costs stay fixed if volume falls.</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {directorBySlug("pricing")?.agents.map((a) => <button key={a.id} className="inline-flex items-center gap-1 hover:text-accent" onClick={() => setAgent(a.id)}>{a.name}<ArrowUpRight className="size-3" /></button>)}
+          {directorBySlug("pricing")?.agents.map((a) => <button key={a.id} className="inline-flex items-center gap-1 hover:text-accent max-lg:min-h-11 max-lg:text-[13px]" onClick={() => setAgent(a.id)}>{a.name}<ArrowUpRight className="size-3" /></button>)}
         </div>
       </div>
       <AgentPanel agentId={agent} onClose={() => setAgent(null)} />
@@ -229,6 +287,25 @@ function PricingBoard({ book }: { book: PricingBook }) {
       {review && <ReviewPanel scenario={priceScenario(book, eligible, terms)} terms={terms} excluded={selected.length - eligible.length}
         onClose={() => setReview(false)} onQueued={(request) => { setReceipt(request); setReview(false); }} />}
     </div>
+  );
+}
+
+/** The volume slider and bars share the same 80–100% scale on touch screens. */
+function RetentionCurve({ scenario, value }: { scenario: PriceScenario; value: number }) {
+  const points = scenario.sensitivity;
+  const high = Math.max(0, ...points.map(p => p.delta));
+  const low = Math.min(0, ...points.map(p => p.delta));
+  const scale = 100 / (high - low || 1);
+  return (
+    <span aria-hidden className="relative mx-0.5 mt-2 flex h-10 gap-[3px] lg:hidden">
+      <span className="absolute inset-x-0 border-t border-line-strong" style={{ top: high * scale + "%" }} />
+      {points.map(p => (
+        <span key={p.retention} className={cn("relative min-h-px flex-1 rounded-[2px] motion-safe:transition-all",
+          p.delta < 0 ? "bg-bad/45" : "bg-muted/30",
+          value === p.retention && (p.delta < 0 ? "bg-bad" : "bg-accent"))}
+          style={{ top: (high - Math.max(0, p.delta)) * scale + "%", height: Math.abs(p.delta) * scale + "%" }} />
+      ))}
+    </span>
   );
 }
 
@@ -242,7 +319,7 @@ function Sensitivity({ scenario, value, onChange }: { scenario: PriceScenario; v
   const zero = high / span * 100;
   const active = hover === undefined ? undefined : points.find((p) => p.retention === hover);
   return (
-    <div className="mt-5 border-t border-line pt-3">
+    <div className="mt-5 hidden border-t border-line pt-3 lg:block">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <span className={caption}>Annual change by volume retained</span>
         <span className="text-xs font-medium">
@@ -287,13 +364,13 @@ function LanePanel({ quote, included, toggle, onClose }: { quote: LaneQuote; inc
   return (
     <Sheet open onOpenChange={(v) => !v && onClose()} title={`${quote.originHub} → ${quote.destination}`}
       description={`${num(quote.loads4wk)} loads over four weeks · ${pct(quote.onTime4wk)} on time`} testId="pricing-lane">
-      <div className="space-y-6 p-5">
+      <div className="space-y-5 p-4 lg:space-y-6 lg:p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className={caption}>Annual change under this scenario</p>
+            <p className={caption}>Annual change<span className="hidden lg:inline"> under this scenario</span></p>
             <p className={cn("mt-1 text-2xl font-semibold tracking-tight", quote.delta < 0 ? "text-bad" : "text-ink")}>{moneyChange(quote.delta)}</p>
           </div>
-          <Button onClick={toggle} aria-pressed={included}>{included && <Check className={icon} />}{included ? "Remove from scenario" : "Add to scenario"}</Button>
+          <Button className="max-lg:h-11 max-lg:rounded-xl" onClick={toggle} aria-pressed={included}>{included && <Check className={icon} />}{included ? <span>Remove<span className="hidden lg:inline"> from scenario</span></span> : "Add to scenario"}</Button>
         </div>
         <section>
           <div className="flex items-center justify-between gap-2">
@@ -344,7 +421,7 @@ function LanePanel({ quote, included, toggle, onClose }: { quote: LaneQuote; inc
                   </li>
                 ))}
               </ul>
-              <button onClick={() => { onClose(); openTrace(data.traceId); }} className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"><FileSearch className={icon} />Show customer and mileage inputs</button>
+              <button onClick={() => { onClose(); openTrace(data.traceId); }} className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium max-lg:min-h-11 lg:mt-5 lg:text-xs text-accent hover:underline"><FileSearch className={icon} />Show customer and mileage inputs</button>
             </>
           )}
         </section>
@@ -373,14 +450,14 @@ function ReviewPanel({ scenario, terms, excluded, onClose, onQueued }: {
   return (
     <Sheet open onOpenChange={(v) => !v && onClose()} title="Review rate proposal" testId="pricing-proposal"
       description={`${terms.marketPct}% of DAT · ${terms.retainedPct}% of volume retained`}>
-      <div className="space-y-5 p-5">
+      <div className="space-y-4 p-4 lg:space-y-5 lg:p-5">
         {excluded > 0 && <p className="rounded-lg border border-line bg-panel-2 p-3 text-[13px] text-ink-2">
           Excluding {lanesLabel(excluded)} with pending or approved changes. The figures below cover only this proposal.
         </p>}
         <div>
           <div className={caption}>Annual change for {lanesLabel(scenario.included.length)}</div>
           <div className={cn("mt-1 text-3xl font-semibold tracking-tight", scenario.delta < 0 && "text-bad")}>{moneyChange(scenario.delta)}</div>
-          <div className="mt-1 text-[13px] text-muted">Estimated margin {pct(scenario.oldMargin)} → {pct(scenario.newMargin)} · Break-even at {pct(scenario.breakEven)} volume</div>
+          <div className="mt-1 text-[13px] text-muted">Est. margin {pct(scenario.oldMargin)} → {pct(scenario.newMargin)} · Break-even at {pct(scenario.breakEven)}</div>
         </div>
         <ul className="divide-y divide-line border-y border-line">
           {scenario.included.map((l) => (
@@ -399,8 +476,8 @@ function ReviewPanel({ scenario, terms, excluded, onClose, onQueued }: {
         <p className="flex gap-2 text-[13px] text-ink-2">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />This creates a simulated McLeod request for the CEO. Rates stay unchanged and no customer receives a message.
         </p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button disabled={busy} onClick={onClose}>Back to scenario</Button>
+        <div className="flex flex-wrap justify-end gap-2 max-lg:[&>button]:h-11 max-lg:[&>button]:rounded-xl max-lg:[&>button]:px-3">
+          <Button disabled={busy} onClick={onClose}>Back<span className="hidden lg:inline">to scenario</span></Button>
           <Button data-testid="pricing-queue" disabled={busy || !scenario.included.length} variant="primary" onClick={queue}>Queue for approval <ArrowRight className={icon} /></Button>
         </div>
       </div>

@@ -50,3 +50,14 @@
   .slider::-webkit-slider-thumb { transition: transform 150ms; }
   .slider:enabled:hover::-webkit-slider-thumb { transform: scale(1.17); }
 }
+
+@media (max-width: 1023px) {
+  .slider { height: 44px; touch-action: pan-y; }
+  .slider::-webkit-slider-thumb { height: 22px; width: 22px; }
+  .slider::-moz-range-thumb { height: 18px; width: 18px; }
+}
+
+@media (max-width: 639px) {
+  .costs th, .costs td { font-size: 12px; padding: 10px 5px; }
+  .costs td:first-child { white-space: normal; }
+}

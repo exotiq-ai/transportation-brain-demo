@@ -6,7 +6,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ApprovalCard } from "@/components/approvals/ApprovalCard";
 import { StatusBadge, SystemChip } from "@/components/shared/bits";
-import { Button, Card, SectionTitle } from "@/components/ui";
+import { useCompact } from "@/components/shared/useCompact";
+import { Button, Card, SectionTitle, Sheet } from "@/components/ui";
 import { manifestPlan } from "@/lib/agents/plans/governance";
 import { runPlan } from "@/lib/agents/run";
 import { borderDesk } from "@/lib/departmentSelectors";
@@ -18,7 +19,7 @@ import { DEMO_NOW, formatDateTime } from "@/lib/time";
 import type { Approval } from "@/lib/types";
 import { useData } from "@/lib/useData";
 import { cn } from "@/lib/utils";
-import { columns, Desk, DetailRow, field, MapLink, Metrics, Row, type Props } from "./Common";
+import { columns, Desk, DetailRow, field, filters, MapLink, Metrics, MobileRecords, Row, type Props } from "./Common";
 
 type View = Awaited<ReturnType<typeof borderDesk>>["view"];
 type RecordRow = View[number];
@@ -52,7 +53,7 @@ function Draft({ row, request }: { row: RecordRow; request?: Approval }) {
                 <span className="absolute -top-[11px] right-0 flex size-6 translate-x-1/2 items-center justify-center rounded-full bg-accent text-accent-ink"><Truck size={14} /></span>
               </div>
             </div>
-            <p className="text-center text-[11px] text-muted">{Math.round(progress)}% of scheduled time elapsed</p>
+            <p className="text-center text-xs text-muted lg:text-[11px]">{Math.round(progress)}% of scheduled time elapsed</p>
           </div>
         )}
         <dl className="space-y-2">
@@ -62,7 +63,7 @@ function Draft({ row, request }: { row: RecordRow; request?: Approval }) {
         </dl>
         <MapLink unit={row.unit} />
       </div>
-      <ol className="space-y-2.5 text-[13px] text-ink-2">
+      <ol className="space-y-3 text-sm lg:space-y-2.5 lg:text-[13px] text-ink-2">
         {[
           { id: "mcleod", ok: row.dispatchMatches, text: row.dispatchMatches ? "Dispatch details match" : "Check dispatch details" },
           { id: "samsara", ok: row.unitMatches, text: row.unitMatches ? "Unit and load match" : "Check unit assignment" },
@@ -81,7 +82,7 @@ function Draft({ row, request }: { row: RecordRow; request?: Approval }) {
         ) : row.ready ? (
           <>
             <p className="my-2 flex gap-2 text-ink-2 xl:my-3"><LockKeyhole size={15} className="shrink-0 text-warn" />High risk. A person must review the draft. This prototype cannot file a manifest.</p>
-            <Button disabled={busy} variant="primary" className="w-full" onClick={queue}><FileCheck2 size={15} />Queue for approval</Button>
+            <Button disabled={busy} variant="primary" className="w-full max-lg:h-12 max-lg:text-[15px]" onClick={queue}><FileCheck2 size={15} />Queue for approval</Button>
           </>
         ) : (
           <p className="mt-2 text-ink-2">{row.status === "accepted" ? "BorderConnect reports this filing as accepted. No action needed." :
@@ -97,6 +98,9 @@ function ManifestBoard({ view }: { view: View }) {
   const approvals = useApprovalsStore(s => s.approvals);
   const requests = new Map(approvals.filter(a => a.toolId === "borderconnect.submitManifest").map(a => [(a.args as { loadId: string }).loadId, a]));
   const load = useSearchParams().get("load");
+  const compact = useCompact("(max-width: 1023px)");
+  const guided = useSession(s => s.demoStep !== null);
+  const [open, setOpen] = useState(!!load && !guided);
   const [query, setQuery] = useState(load && !view.some(r => r.loadId === load) ? load : "");
   const [status, setStatus] = useState("");
   const [crossing, setCrossing] = useState("");
@@ -108,21 +112,22 @@ function ManifestBoard({ view }: { view: View }) {
     [r.unit, r.customer, r.loadId].join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => priority(a) - priority(b));
   const row = rows.find(r => r.loadId === selected) ?? rows[0];
   const clear = () => { setStatus(""); setCrossing(""); setQuery(""); };
+  const draft = row && <Draft key={row.loadId} row={row} request={requests.get(row.loadId)} />;
   const count = (status: RecordRow["status"]) => view.filter(r => r.status === status).length;
   return (
     <>
       <Metrics items={[
         ["In transit", view.length, "Cross-border loads"],
         ["Drafts ready", count("draft_ready"), `${view.filter(r => requests.get(r.loadId)?.status === "pending").length} in approvals`],
-        ["Not started", count("not_started"), "Draft needed"],
-        ["Accepted", count("accepted"), "BorderConnect snapshot"],
+        ["Not started", count("not_started"), "Draft needed", count("not_started") ? "warn" : undefined],
+        ["Accepted", count("accepted"), "BorderConnect"],
       ]} />
       <div className={columns}>
         <Card className="min-w-0 overflow-hidden">
           <div className="p-4 xl:p-5">
             <SectionTitle title={`eManifests · ${rows.length}`} right={<SystemChip id="borderconnect" />} />
-            <div className="flex flex-wrap gap-2">
-              <input type="search" className={cn(field, "min-w-32 flex-1 max-sm:basis-full")} value={query} onChange={e => setQuery(e.target.value)} aria-label="Find a manifest" placeholder="Load or unit" title="Search by load, unit or customer" />
+            <div className={filters}>
+              <input type="search" className={cn(field, "min-w-32 flex-1 max-sm:basis-full")} value={query} onChange={e => setQuery(e.target.value)} aria-label="Find a manifest" placeholder="Load, unit or customer" title="Search by load, unit or customer" />
               <select className={field} aria-label="Crossing" value={crossing} onChange={e => setCrossing(e.target.value)}>
                 <option value="">All crossings</option>
                 {[...new Set(view.map(r => r.crossing))].map(c => <option key={c}>{c}</option>)}
@@ -133,6 +138,16 @@ function ManifestBoard({ view }: { view: View }) {
               </select>
             </div>
           </div>
+          {compact ? (
+            <MobileRecords key={query + crossing + status} items={rows.map(r => ({
+              id: r.loadId, name: r.loadId,
+              value: <span className={cn(r.status === "not_started" ? "text-warn" : r.status === "draft_ready" && "text-accent")}>
+                {requests.get(r.loadId)?.status === "pending" ? "In review" : labels[r.status]}
+              </span>,
+              detail: r.customer,
+              note: `Unit ${r.unit} · ${r.load ? "Due " + formatDateTime(r.load.deliverAt) + " ET" : "No ETA"}`,
+            }))} select={id => { select(id); setOpen(true); }} />
+          ) : <>
           <div className="grid grid-cols-[1.3fr_1fr_0.85fr] items-center gap-2 border-y border-line bg-panel-2 px-4 py-2 text-[11px] font-medium text-muted">
             <span>Load / truck</span><span>Delivery ETA · ET</span><span className="text-right">Manifest</span>
           </div>
@@ -151,8 +166,13 @@ function ManifestBoard({ view }: { view: View }) {
               );
             })}
           </div>
+          </>}
         </Card>
-        {row ? <Draft key={row.loadId} row={row} request={requests.get(row.loadId)} /> : (
+        {row ? compact && !guided ? (
+          <Sheet open={open} onOpenChange={setOpen} title="Manifest review" description={`Unit ${row.unit} · ${row.crossing}`}>
+            <div className="[&>div]:border-0 [&>div]:shadow-none">{draft}</div>
+          </Sheet>
+        ) : draft : (
           <Card className="space-y-3 p-4 text-sm text-muted"><p>No matching manifests.</p><Button onClick={clear}>Clear filters</Button></Card>
         )}
       </div>

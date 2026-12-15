@@ -37,7 +37,7 @@ export const demoSteps: DemoStep[] = [
     route: "/",
     target: "exception-top",
     where: "CEO Brief",
-    narration: "It found the problem, and it shows its work. Every step on the right is a system it called.",
+    narration: "Trace the Detroit exception to the dispatch and mileage records behind it.",
     action: "open_top_exception",
   },
   {
@@ -58,7 +58,7 @@ export const demoSteps: DemoStep[] = [
     route: "/ask",
     target: "ask-panel",
     where: "Ask the Brain",
-    narration: "Your premium pricing goal, lane by lane.",
+    narration: "Six lanes beat the service target. See what matching market rates could earn.",
     action: "ask_underpriced",
   },
   {
@@ -84,8 +84,8 @@ export const demoSteps: DemoStep[] = [
   {
     route: "/ask",
     target: "ask-panel",
-    where: "Ask the Brain, as VP Operations",
-    narration: "The same brain answers differently depending on who asks. Here the VP asks for payroll.",
+    where: "VP Operations",
+    narration: "Switch to VP Operations. The payroll request stops at the permission check.",
     action: "vp_payroll",
   },
   {

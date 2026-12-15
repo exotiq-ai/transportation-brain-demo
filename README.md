@@ -4,6 +4,15 @@ A clickable simulation for a contract carrier’s CEO and VP Operations. It star
 
 Read the [baseline review and presentation guide](DEMO_REVIEW.md), [original handoff](HANDOFF.md) and [decision log](DECISIONS.md). Open the [live Netlify demo](https://transportation-brain-preview.netlify.app/) or compare it with the [original preview](https://6b20bdd775ff03363949c389--transportation-brain-preview.netlify.app/).
 
+## On a phone
+
+Open the [preview](https://transportation-brain-preview.netlify.app/) in Safari or Chrome. Use **Add to Home Screen** for a standalone window where supported. The hosted version needs a network connection.
+
+- **Brief**, **Fleet**, **Ask** and **Approvals** are on the bottom bar. **More** opens the departments, system map, weekly review and theme controls. The menu follows the current role.
+- In **Fleet**, drag to pan, pinch to zoom and tap a tractor. Tap the directory heading or drag the handle up for the full list. Use the expand button on the map for a full-screen view.
+- In **Approvals**, open a request, inspect the records, then approve, reject or request changes. The pending count and audit log reflect the decision.
+- Tap **Tour** to start the walkthrough. Tap the step title to collapse its instructions.
+
 ## Present
 
 Open the exported **TruckingOS.html** in a modern desktop browser. It contains the interface, fonts, sample data and map. No account, server or network is needed. The file is a public-style simulation with no access gate. It contains no secrets or customer exports.

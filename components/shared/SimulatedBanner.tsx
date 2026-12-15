@@ -12,9 +12,9 @@ export function SimulatedBanner({ inline = false }: { inline?: boolean }) {
         inline ? "text-[11px] text-muted" : "h-7 bg-sim text-xs text-white dark:text-slate-900",
       )}
     >
-      <FlaskConical aria-hidden className="size-3.5 shrink-0" />
+      {!inline&&<FlaskConical aria-hidden className="size-3.5 shrink-0" />}
       <span className={inline ? "hidden xl:inline" : ""}>{t.banner}</span>
-      {inline && <span className="text-[10px] sm:text-[11px] xl:hidden">Simulated data</span>}
+      {inline && <span className="text-[11px] xl:hidden">Simulated<span className="hidden sm:inline"> data</span></span>}
     </div>
   );
 }

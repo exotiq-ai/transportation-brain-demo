@@ -5,6 +5,9 @@ import {
   ArrowUpRight,
   Check,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
+  SlidersHorizontal,
   CircleDot,
   Clock3,
   FileSearch,
@@ -18,7 +21,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button, Sheet, Skeleton } from "@/components/ui";
 import { SystemChip } from "@/components/shared/bits";
@@ -34,6 +37,7 @@ import { DEMO_NOW, formatDateTime, formatTime } from "@/lib/time";
 import { useData } from "@/lib/useData";
 import { cn } from "@/lib/utils";
 import { Wall } from "./Wall";
+import { useCompact } from "@/components/shared/useCompact";
 import { FleetMap } from "./FleetMap";
 
 const tone: Record<string, string> = {
@@ -76,6 +80,11 @@ function Workspace({ data }: { data: Network }) {
   const params = useSearchParams();
   const router = useRouter();
   const openTrace = useSession((s) => s.openTrace);
+  const mobile = useCompact("(max-width: 1023px)");
+  const [directory, setDirectory] = useState(false);
+  const [filters, setFilters] = useState(false);
+  const [immersive, setImmersive] = useState(false);
+  const gesture = useRef<number | null>(null);
   const [wall, setWall] = useState(false);
   const [query, setQuery] = useState("");
   const [minute, setMinute] = useState(0);
@@ -84,6 +93,24 @@ function Workspace({ data }: { data: Network }) {
   const hub = config.hubs.find((h) => h.id === params.get("hub"));
   const unit = params.get("unit");
   const selected = data.units.find((u) => u.unit === unit);
+  useEffect(() => {
+    if (!mobile) {
+      setDirectory(false);
+      setImmersive(false);
+      setFilters(false);
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector('[role="dialog"],dialog[open]')) return;
+      setImmersive(false);
+      setDirectory(false);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [mobile]);
+  useEffect(() => {
+    setDirectory(false);
+    setImmersive(false);
+  }, [unit, filter, hub]);
   const filtered = useMemo(
     () =>
       data.units
@@ -112,15 +139,52 @@ function Workspace({ data }: { data: Network }) {
     setQuery("");
     update({ unit: "", hub: id });
   };
-  const pickUnit = (u: FleetUnit) => update({ unit: u.unit });
+  const pickUnit = (u: FleetUnit) => {
+    setDirectory(false);
+    setImmersive(false);
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    update({ unit: u.unit });
+  };
   const clear = () => {
     setQuery("");
     router.replace("/fleet", { scroll: false });
   };
+  const statusControls = (
+    <div className="mb-3 flex items-center gap-2 overflow-x-auto pb-1 max-lg:flex-col max-lg:items-stretch max-lg:px-4 max-lg:pt-3">
+      {Object.entries(filterNames).map(([id, label]) => (
+        <button
+          key={id}
+          onClick={() => {
+            setFilters(false);
+            setDirectory(false);
+            setQuery("");
+            update({ status: id === "all" ? "" : id, unit: "" });
+          }}
+          aria-pressed={filter === id}
+          data-testid={"fleet-filter-" + id}
+          className={cn(
+            "flex h-8 max-lg:h-12 max-lg:justify-between max-lg:px-4 max-lg:text-[15px] shrink-0 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition",
+            filter === id
+              ? "border-accent bg-accent text-accent-ink"
+              : "border-line bg-panel text-ink-2 hover:border-accent",
+          )}
+        >
+          {label}
+          <span className={cn(filter === id ? "opacity-90" : id === "late" ? "text-bad" : "text-muted")}>
+            {data.units.filter((u) => (!hub || u.hubId === hub.id) && matches(u, id)).length}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
   return (
-    <div className="mx-auto flex max-w-[1800px] flex-col p-3 sm:p-5 lg:h-full lg:min-h-[680px] xl:px-7">
+    <div
+      className="fleet-screen mx-auto flex h-full max-w-[1800px] flex-col lg:min-h-[680px] lg:p-5 xl:px-7"
+      data-immersive={immersive || undefined}
+      data-directory={directory || undefined}
+    >
       {wall && <Wall network={data} close={() => setWall(false)} />}
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-3 hidden items-center justify-between gap-3 lg:flex">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h1 className="text-[25px] font-semibold tracking-[-.04em]">Fleet map</h1>
           <span className="text-xs text-muted">
@@ -147,34 +211,63 @@ function Workspace({ data }: { data: Network }) {
           </Button>
         </div>
       </div>
-      <div className="mb-3 flex items-center gap-2 overflow-x-auto pb-1">
-        {Object.entries(filterNames).map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => {
-              setQuery("");
-              update({ status: id === "all" ? "" : id, unit: "" });
-            }}
-            aria-pressed={filter === id}
-            data-testid={"fleet-filter-" + id}
-            className={cn(
-              "flex h-8 shrink-0 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition",
-              filter === id
-                ? "border-accent bg-accent text-accent-ink"
-                : "border-line bg-panel text-ink-2 hover:border-accent",
-            )}
-          >
-            {label}
-            <span className={cn(filter === id ? "opacity-90" : id === "late" ? "text-bad" : "text-muted")}>
-              {data.units.filter((u) => (!hub || u.hubId === hub.id) && matches(u, id)).length}
-            </span>
-          </button>
-        ))}
-      </div>
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div data-demo="fleet-tracking" className="h-[410px] overflow-hidden rounded-xl shadow-sm lg:h-full">
+      {mobile ? (
+        <Sheet
+          open={filters}
+          onOpenChange={setFilters}
+          title="Filter fleet"
+          description={"Dispatch status at " + formatTime(DEMO_NOW) + " ET"}
+        >
+          <label className="mx-4 mt-4 flex items-center justify-between gap-2 rounded-xl bg-panel-2 px-4 text-sm font-medium">
+            Home hub
+            <select
+              aria-label="Filter by home hub"
+              className="h-11 text-right text-accent"
+              value={hub?.id ?? ""}
+              onChange={(e) => pickHub(e.target.value)}
+            >
+              <option value="">All hubs</option>
+              {config.hubs.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {statusControls}
+          <div className="flex flex-wrap justify-between gap-2 px-4 pb-3">
+            <Button
+              onClick={() => {
+                clear();
+                setFilters(false);
+                setDirectory(false);
+              }}
+            >
+              Clear filters
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setFilters(false);
+                setDirectory(false);
+              }}
+            >
+              Show fleet
+            </Button>
+          </div>
+        </Sheet>
+      ) : (
+        statusControls
+      )}
+      <div className="fleet-split relative grid min-h-0 flex-1 lg:gap-3 lg:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div
+          data-demo="fleet-tracking"
+          className="fleet-stage min-h-0 overflow-hidden lg:h-full lg:rounded-xl lg:shadow-sm"
+        >
           <FleetMap
-            suspended={wall}
+            suspended={wall || (mobile && directory)}
+            onExpand={() => setImmersive((x) => !x)}
+            expanded={immersive}
             units={shown}
             selected={selected}
             hub={hub?.id}
@@ -184,13 +277,92 @@ function Workspace({ data }: { data: Network }) {
             onTime={selected ? setMinute : undefined}
           />
         </div>
-        <div className="flex max-h-[730px] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-sm lg:max-h-full">
+        <section
+          aria-label="Fleet directory"
+          className="fleet-pane flex min-h-0 flex-col overflow-hidden bg-panel lg:max-h-full lg:rounded-xl lg:border lg:border-line lg:shadow-sm"
+        >
+          {mobile && (
+            <div className="shrink-0 px-4">
+              <div
+                className="flex h-4 touch-none items-center justify-center"
+                aria-hidden
+                onPointerDown={(e) => {
+                  gesture.current = e.clientY;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerCancel={() => {
+                  gesture.current = null;
+                }}
+                onPointerUp={(e) => {
+                  if (gesture.current != null)
+                    setDirectory(Math.abs(e.clientY - gesture.current) < 10 ? !directory : e.clientY < gesture.current);
+                  gesture.current = null;
+                }}
+              >
+                <span className="h-1 w-10 rounded-full bg-line-strong" />
+              </div>
+              <div className="flex h-11 items-center gap-1">
+                {selected && (
+                  <button
+                    aria-label="Back to units"
+                    className="-ml-2 grid size-10 place-items-center"
+                    onClick={() => update({ unit: "" })}
+                  >
+                    <ArrowLeft size={18} />
+                  </button>
+                )}
+                <button
+                  aria-label={directory ? "Show map" : "Expand directory"}
+                  aria-expanded={directory}
+                  className="flex h-11 min-w-0 flex-1 items-center gap-1.5 text-[16px] font-semibold tracking-tight"
+                  onClick={() => setDirectory((x) => !x)}
+                >
+                  <span className="truncate">
+                    {selected
+                      ? "Unit #" + selected.unit
+                      : (filter === "all" ? "Fleet" : filterNames[filter]) + " · " + filtered.length}
+                  </span>
+                  {directory ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
+                </button>
+                {selected ? (
+                  <span className={cn("px-2 text-[13px] font-medium", tone[signal(selected)])}>
+                    {statusNames[signal(selected)]}
+                  </span>
+                ) : (
+                  <button
+                    className={cn(
+                      "grid size-11 place-items-center",
+                      hub || filter !== "all" ? "text-accent" : "text-ink-2",
+                    )}
+                    aria-label="Filter fleet"
+                    onClick={() => setFilters(true)}
+                  >
+                    <SlidersHorizontal size={18} />
+                  </button>
+                )}
+                <button
+                  aria-label="View sources"
+                  className="grid size-11 place-items-center text-ink-2"
+                  onClick={() => openTrace(data.traceId)}
+                >
+                  <FileSearch size={18} />
+                </button>
+                <button
+                  aria-label="Wall mode"
+                  className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"
+                  onClick={() => setWall(true)}
+                >
+                  <MonitorPlay size={19} />
+                </button>
+              </div>
+            </div>
+          )}
           {selected ? (
             <UnitDetail key={selected.unit} u={selected} minute={minute} onClose={() => update({ unit: "" })} />
           ) : (
             <>
-              <div className="space-y-3 border-b border-line p-4">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-3 border-b border-line px-4 pt-2 pb-3 lg:p-4">
+                <div className="hidden items-center justify-between gap-2 lg:flex">
                   <h2 className="text-sm font-semibold">
                     Units <span className="ml-1 text-muted">{filtered.length}</span>
                   </h2>
@@ -208,18 +380,21 @@ function Workspace({ data }: { data: Network }) {
                     ))}
                   </select>
                 </div>
-                <div className="flex items-center gap-2 rounded-lg border border-line bg-panel-2 px-2.5 focus-within:border-accent">
+                <div className="flex items-center gap-2 rounded-xl border border-line bg-panel-2 px-2.5 focus-within:border-accent">
                   <Search className="size-4 text-muted" />
                   <input
                     aria-label="Find unit, driver, load or customer"
                     data-testid="fleet-search"
                     type="search"
+                    onFocus={() => {
+                      if (mobile) setDirectory(true);
+                    }}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && filtered[0]) pickUnit(filtered[0]);
                     }}
-                    className="h-9 min-w-0 flex-1 text-xs outline-none"
+                    className="h-10 min-w-0 flex-1 text-sm outline-none placeholder:text-[14px] lg:h-9 lg:text-xs"
                     placeholder="Unit, driver, load or customer"
                   />
                 </div>
@@ -235,7 +410,7 @@ function Workspace({ data }: { data: Network }) {
                 )}
                 {unit && !selected && <p className="text-xs text-warn">Unit {unit} is outside this fleet.</p>}
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto" data-testid="fleet-directory">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-testid="fleet-directory">
                 {!filtered.length && (
                   <div className="p-5 text-sm text-muted">
                     No matching units.{" "}
@@ -255,14 +430,14 @@ function Workspace({ data }: { data: Network }) {
                       <Truck className="size-[17px]" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
+                      <div className="flex items-center justify-between gap-2 text-[15px] font-semibold lg:text-[13px]">
                         #{u.unit}
                         <span className={cn("flex items-center gap-1 text-[11px] font-medium", tone[signal(u)])}>
                           <CircleDot className="size-3" />
                           {statusNames[signal(u)]}
                         </span>
                       </div>
-                      <div className="mt-1 truncate text-[11px] text-muted">
+                      <div className="mt-1 truncate text-[13px] text-muted lg:text-[11px]">
                         {u.load?.id ?? u.driver} · {u.load?.lane ?? u.location}
                       </div>
                     </div>
@@ -272,9 +447,9 @@ function Workspace({ data }: { data: Network }) {
               </div>
             </>
           )}
-        </div>
+        </section>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-1 pt-2.5 text-[11px] text-muted">
+      <div className="hidden flex-wrap items-center justify-between gap-1 pt-2.5 lg:flex text-[11px] text-muted">
         <span>
           Simulated travel along approximate roads. Counts, driver hours and speed reflect dispatch at{" "}
           {formatTime(DEMO_NOW)} ET.
@@ -351,22 +526,22 @@ function UnitDetail({ u, minute, onClose }: { u: FleetUnit; minute: number; onCl
     toast("Check-in queued for review. Nothing sent.");
   };
   return (
-    <div className="reveal min-h-0 overflow-y-auto p-4" data-testid="unit-detail">
+    <div className="reveal min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 lg:pt-4" data-testid="unit-detail">
       <button
-        className="mb-4 flex items-center gap-2 text-xs font-medium text-muted hover:text-accent"
+        className="mb-4 hidden items-center gap-2 text-xs font-medium text-muted hover:text-accent lg:flex"
         onClick={onClose}
       >
         <ArrowLeft className="size-4" />
         Back to units
       </button>
-      <div className="flex items-center justify-between">
+      <div className="hidden items-center justify-between lg:flex">
         <h2 className="text-[22px] font-semibold">Unit #{u.unit}</h2>
         <span className={cn("text-xs font-semibold", tone[signal(u)])}>{statusNames[signal(u)]}</span>
       </div>
       <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
         {u.driver} · {u.hub} base · Ping {formatTime(u.lastPingAt)}
       </div>
-      <div className="mt-4 rounded-xl border border-line bg-panel-2 p-3">
+      <div className="mt-2 rounded-xl border border-line bg-panel-2 p-3 lg:mt-4">
         <div className="flex items-center gap-1.5 text-xs font-semibold">
           <Navigation className="size-3.5 fill-accent text-accent" />
           <span data-testid="map-position" className="min-w-0">
