@@ -285,7 +285,7 @@ function build(): World {
 
   // ---- Trucks right now: active loads, locations ----
   const activeLoads: Load[] = [];
-  let activeSeq = 20400;
+  const activeSeq = 20400;
   const manifests: Manifest[] = [];
   const crossingLanesOf = (hubId: string) => lanes.filter((l) => l.originHubId === hubId && l.crossBorder);
   const askIdx = Number(s.manifest.askLoadId.split("-")[1]) - activeSeq;

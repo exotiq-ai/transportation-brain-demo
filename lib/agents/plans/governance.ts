@@ -1,0 +1,118 @@
+import { config } from "@/lib/config";
+import { visibleTo } from "@/lib/permissions";
+import { useApprovalsStore } from "@/lib/store/approvals";
+import { useSession } from "@/lib/store/session";
+import type { ManifestRow } from "@/lib/tools/catalog";
+import type { Plan } from "@/lib/agents/run";
+
+const statusText: Record<ManifestRow["status"], string> = { accepted: "already filed and accepted", draft_ready: "drafted and ready, not filed", not_started: "not started" };
+
+/** Intent 7. "File the eManifest for load L-20417" */
+export const manifestPlan = (loadId: string): Plan => async (ctx) => {
+  const st = await ctx.call<{ manifests: ManifestRow[] }>("borderconnect.getManifestStatus", { loadIds: [loadId] });
+  const m = st.data?.manifests[0];
+  if (!m) {
+    return {
+      answer: `I did not file anything. I cannot find a cross-border load **${loadId}** that needs an eManifest. Check the load number, or ask me which manifests are open.`,
+      reasoning: "Looked up the load in the customs system, read only. No manifest record exists for that load, so there is nothing to draft.",
+    };
+  }
+  if (m.status === "accepted") {
+    return { answer: `Nothing to file. The eManifest for load **${loadId}** (${m.lane}, unit ${m.unit}) is ${statusText[m.status]}.`, reasoning: "Read the manifest status in the customs system. It is already accepted, so no filing is needed." };
+  }
+  const existing = useApprovalsStore.getState().approvals.find((a) => a.toolId === "borderconnect.submitManifest" && a.status === "pending" && (a.args as { loadId?: string })?.loadId === loadId);
+  let approvalId = existing?.id;
+  if (!existing) {
+    const r = await ctx.call("borderconnect.submitManifest", { loadId, crossing: m.crossing }, {
+      approval: { directorSlug: "crossborder", risk: "high", rationale: `Load ${loadId} (${m.lane}, unit ${m.unit}, ${m.customer}) needs its eManifest filed before it reaches ${m.crossing}. The draft is ready.` },
+    });
+    approvalId = r.approvalId;
+  }
+  return {
+    answer:
+      `**I did not file it.** A customs filing cannot be pulled back once it is sent, so it always goes to a person first.\n` +
+      `- Load **${loadId}**: ${m.lane}, unit ${m.unit}, for ${m.customer}. The manifest is ${statusText[m.status]}.\n` +
+      (existing ? `- A filing request for this load is already waiting in approvals as **${approvalId}**. I did not create a second one.` : `- I drafted the filing request and put it in approvals as **${approvalId}**. It is marked high risk.`) +
+      `\nNothing was sent to the customs system.`,
+    reasoning: "Read the manifest status, read only. Filing is a write action on a system flagged as destructive, so the gateway turned the request into an approval instead of sending it.",
+    links: [{ label: "Open approvals", href: "/approvals" }],
+    facts: { loadId, approvalId },
+  };
+};
+
+/** Overnight: eManifest Prep drafts the one filing that is ready. */
+export const crossBorderWatchPlan = (seededLoadId: string): Plan => async (ctx) => {
+  const st = await ctx.call<{ manifests: ManifestRow[] }>("borderconnect.getManifestStatus", {});
+  const all = st.data?.manifests ?? [];
+  const m = all.find((x) => x.loadId === seededLoadId);
+  if (m && ctx.propose) {
+    await ctx.call("borderconnect.submitManifest", { loadId: m.loadId, crossing: m.crossing }, {
+      approval: { directorSlug: "crossborder", risk: "high", rationale: `Load ${m.loadId} (${m.lane}, unit ${m.unit}, ${m.customer}) is on the road toward ${m.crossing}. The eManifest draft is complete and needs a person to release it.` },
+    });
+  }
+  const drafted = all.filter((x) => x.status === "draft_ready").length;
+  const notStarted = all.filter((x) => x.status === "not_started").length;
+  return {
+    answer: `${all.length} cross-border loads are on the road. ${all.length - drafted - notStarted} manifests are accepted, ${drafted} are drafted and waiting, and ${notStarted} are not started.${m ? ` I queued the filing for ${m.loadId} for approval. I did not file it.` : ""}`,
+    reasoning: "Read manifest status for every cross-border load on the road. One had a complete draft, so I asked for approval to file it. Filing is never automatic.",
+    links: [{ label: "Open approvals", href: "/approvals" }],
+    facts: { total: all.length, drafted, notStarted, loadId: m?.loadId },
+  };
+};
+
+/** Intent 8. "What changes when the McLeod and TMT upgrades land?" Reads config only. */
+export const upgradesPlan: Plan = async () => {
+  const jan = config.systems.filter((s) => s.january);
+  const direct = jan.filter((s) => s.badges.includes("Upgrade in January"));
+  const dependent = jan.filter((s) => !s.badges.includes("Upgrade in January"));
+  const gated = config.systems.flatMap((s) => Object.entries(s.degradedTools ?? {}).map(([, reason]) => `${s.name}: ${reason}`));
+  return {
+    answer:
+      `Two systems are scheduled for an upgrade this month: **${direct.map((s) => s.name).join(" and ")}**.\n` +
+      `What is limited today:\n` + gated.map((g) => `- ${g}`).join("\n") + `\n` +
+      `What should open up:\n` + direct.map((s) => `- **${s.name}**: ${s.january}`).join("\n") + `\n` +
+      `What depends on them:\n` + dependent.map((s) => `- **${s.name}**: ${s.january}`).join("\n") + `\n` +
+      `I have not seen the upgraded systems. Exactly which fields open up is something to confirm in discovery. The System Map has a toggle that shows today against after the upgrades.`,
+    reasoning: "This answer reads the system inventory, not a live system. It lists what is marked as limited today and what the upgrades are expected to change. Nothing here was measured.",
+    links: [{ label: "Open System Map", href: "/systems" }],
+  };
+};
+
+/** Intent 10. "What do you need from me?" Reads the approvals queue and the missing-data list. */
+export const needsPlan: Plan = async (ctx) => {
+  const approvals = visibleTo(ctx.role, useApprovalsStore.getState().approvals.filter((a) => a.status === "pending"));
+  const missing = visibleTo(ctx.role, useSession.getState().brain.missing);
+  const lines = [
+    approvals.length ? `**${approvals.length} decision${approvals.length === 1 ? "" : "s"}** waiting for you:` : "No decisions are waiting for you.",
+    ...approvals.map((a) => `- ${a.id}: ${a.title} (${a.risk} risk).`),
+    missing.length ? `**${missing.length} thing${missing.length === 1 ? "" : "s"}** I cannot answer without help:` : "",
+    ...missing.map((m) => `- ${m.text}`),
+  ].filter(Boolean);
+  return {
+    answer: lines.join("\n"),
+    reasoning: "Read the approvals queue and the list of missing-data requests, filtered to what your role can see. No source system was called.",
+    links: [{ label: "Open approvals", href: "/approvals" }],
+    facts: { approvals: approvals.length, missing: missing.length },
+  };
+};
+
+/** Overnight missing-data checks. */
+export const tireMissingPlan: Plan = async (ctx) => {
+  const r = await ctx.call<{ availableDays: number; installs: number; programShare: number }>("tmt.getTireHistory", { days: 365 });
+  return {
+    answer: "I cannot compute tire cost per mile beyond 90 days. TMT history is limited until the January upgrade.",
+    reasoning: `Asked the maintenance system for a year of tire records. It returned ${r.data?.availableDays ?? 90} days and reported: "${r.message ?? ""}" Tire cost per mile needs the full life of a tire, so the number would be wrong if I computed it now.`,
+    facts: { status: r.status },
+  };
+};
+export const detentionMissingPlan: Plan = async (ctx) => {
+  await ctx.call("mcleod.getLoads", { status: "in_transit" });
+  return {
+    answer: "Detention time is not captured anywhere I can read. Who records it?",
+    reasoning: "Loads carry a pickup time and a delivery time. No field I can read records when a truck arrived at a dock or how long it waited. Without that I cannot tell late deliveries caused by us from ones caused by the customer.",
+  };
+};
+export const argusMissingPlan: Plan = async () => ({
+  answer: "Argus TPS is not connected. I cannot include it in lane profitability.",
+  reasoning: "The system inventory lists Argus TPS as requested, not connected. Lane profitability is built only from systems I can read today.",
+});
