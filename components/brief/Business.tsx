@@ -19,18 +19,13 @@ import { SystemChip } from "@/components/shared/bits";
 import { Button, Card, Sheet, Skeleton } from "@/components/ui";
 import { loadBusiness } from "@/lib/business";
 import { num, pct, signed, usd } from "@/lib/format";
+import { formatPace, fourWeekPeriods } from "@/lib/kpi/linehaul";
 import type { Account, BusinessView } from "@/lib/kpi/business";
 import { useSession } from "@/lib/store/session";
 import { dayLabel } from "@/lib/time";
 import { useData } from "@/lib/useData";
 import { cn } from "@/lib/utils";
 
-const shortDollars = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  notation: "compact",
-  maximumFractionDigits: 2,
-});
 const dollarsDelta = (value: number) => `${value > 0 ? "+" : ""}${usd(value)}`;
 const windowLabel = `${dayLabel(-28)} – ${dayLabel(-1)}`;
 const series = {
@@ -99,34 +94,37 @@ function BusinessContent() {
   ];
   return (
     <div className="reveal space-y-3 pb-5 lg:space-y-4" data-demo="business" data-testid="business-performance">
-      <Card className="grid grid-cols-2 overflow-hidden md:grid-cols-4">
-        {cards.map((c, i) => (
-          <button
-            key={c.title}
-            onClick={() => setMetric(c.metric)}
-            title={`Chart ${series[c.metric].name.toLowerCase()}`}
-            className={cn(
-              "group flex flex-col px-3 py-3 text-left transition-colors hover:bg-panel-2 focus-visible:-outline-offset-2 lg:block lg:py-4 xl:px-5",
-              i !== 0 && "md:border-l md:border-line",
-              i % 2 && "border-l border-line",
-              i >= 2 && "border-t border-line md:border-t-0",
-            )}
-          >
-            <div className="flex w-full items-center justify-between gap-1 text-xs font-medium text-ink-2">
-              <span className="hidden lg:inline">{c.title}</span>
-              <span className="lg:hidden">{["Weekly sales", "Four-week sales", "Est. contribution", "Operating ratio"][i]}</span>
-              <ArrowUpRight className="hidden size-3.5 text-muted group-hover:text-accent xl:block" />
-            </div>
-            <div className="mt-1 text-[21px] font-semibold tracking-[-.04em] sm:text-[22px] lg:mt-1.5 xl:text-[26px]">
-              {c.value}
-            </div>
-            <div className="mt-1 flex flex-wrap gap-x-1 text-xs text-muted lg:gap-x-1.5 lg:text-[11px]">
-              <span className={cn("font-medium", c.good ? "text-ink-2 lg:text-good" : i < 2 ? "text-ink-2 lg:text-warn" : "text-warn")}>{c.delta}</span>
-              <span className="lg:hidden">{i ? "vs. prev 4w" : "vs. last wk"}</span>
-              <span className="hidden lg:inline">{c.sub}</span>
-            </div>
-          </button>
-        ))}
+      <Card className="overflow-hidden">
+        <SalesPace view={view} onSources={() => openTrace(traceId)} />
+        <div className="grid grid-cols-2 border-t border-line md:grid-cols-4">
+          {cards.map((c, i) => (
+            <button
+              key={c.title}
+              onClick={() => setMetric(c.metric)}
+              title={`Chart ${series[c.metric].name.toLowerCase()}`}
+              className={cn(
+                "group flex flex-col px-3 py-3 text-left transition-colors hover:bg-panel-2 focus-visible:-outline-offset-2 lg:block lg:py-4 xl:px-5",
+                i !== 0 && "md:border-l md:border-line",
+                i % 2 && "border-l border-line",
+                i >= 2 && "border-t border-line md:border-t-0",
+              )}
+            >
+              <div className="flex w-full items-center justify-between gap-1 text-xs font-medium text-ink-2">
+                <span className="hidden lg:inline">{c.title}</span>
+                <span className="lg:hidden">{["Weekly sales", "Four-week sales", "Est. contribution", "Operating ratio"][i]}</span>
+                <ArrowUpRight className="hidden size-3.5 text-muted group-hover:text-accent xl:block" />
+              </div>
+              <div className="mt-1 text-[21px] font-semibold tracking-[-.04em] sm:text-[22px] lg:mt-1.5 xl:text-[26px]">
+                {c.value}
+              </div>
+              <div className="mt-1 flex flex-wrap gap-x-1 text-xs text-muted lg:gap-x-1.5 lg:text-[11px]">
+                <span className={cn("font-medium", c.good ? "text-ink-2 lg:text-good" : i < 2 ? "text-ink-2 lg:text-warn" : "text-warn")}>{c.delta}</span>
+                <span className="lg:hidden">{i ? "vs. prev 4w" : "vs. last wk"}</span>
+                <span className="hidden lg:inline">{c.sub}</span>
+              </div>
+            </button>
+          ))}
+        </div>
       </Card>
       <div className="grid gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(295px,1fr)]">
         <Trend view={view} metric={metric} setMetric={setMetric} />
@@ -159,6 +157,93 @@ function BusinessContent() {
         />
       )}
     </div>
+  );
+}
+
+const perLoad = ({ revenue, loads }: { revenue: number; loads: number }) => loads ? usd(revenue / loads) : "—";
+
+function SalesPace({ view, onSources }: { view: BusinessView; onSources: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { current, annualFleetRevenue, annualFleetLoads } = view;
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="business-sales-pace"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className="group relative grid w-full grid-cols-2 items-center py-3 text-left transition-colors hover:bg-panel-2 focus-visible:-outline-offset-2 md:grid-cols-4 lg:py-4"
+      >
+        <span className="px-3 xl:px-5">
+          <span className="block text-xs font-medium text-ink-2 lg:text-[13px]">Annualized <span className="hidden lg:inline">linehaul </span>sales</span>
+          <span data-testid="business-annualized-sales" title={usd(annualFleetRevenue, 2)}
+            className="mt-1 block text-[28px] leading-tight font-semibold tracking-[-.04em] sm:text-[32px] xl:text-4xl">
+            {formatPace(annualFleetRevenue)}
+          </span>
+          <span className="mt-1 block text-xs text-muted"><span className="lg:hidden">Linehaul · 4 wk</span><span className="hidden lg:inline">Last 4 weeks</span> × {fourWeekPeriods}</span>
+        </span>
+        <span className="border-l border-line pl-3 xl:pl-5">
+          <span className={label}>Loads delivered</span>
+          <span className="mt-1 block text-[21px] font-semibold tracking-tight sm:text-2xl">{num(current.loads)}</span>
+          <span className="mt-1 block text-xs text-muted">{windowLabel}</span>
+        </span>
+        <span className="hidden border-l border-line pl-3 md:block xl:pl-5">
+          <span className={label}>Sales per load</span>
+          <span className="mt-1 block text-2xl font-semibold tracking-tight">{perLoad(current)}</span>
+          <span className="mt-1 block text-xs text-muted">Four-week average</span>
+        </span>
+        <span className="hidden border-l border-line pl-3 md:block xl:pl-5">
+          <span className={label}>Annualized volume</span>
+          <span className="mt-1 block text-2xl font-semibold tracking-tight">{num(annualFleetLoads)}</span>
+          <span className="mt-1 block text-xs text-muted">Loads at this pace</span>
+        </span>
+        <ChevronRight className="absolute right-3 size-4 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent xl:right-5" />
+      </button>
+      {open && (
+        <Sheet open onOpenChange={setOpen} title="Annualized linehaul sales" testId="business-pace-detail"
+          description={`Four weeks of delivered freight · ${windowLabel}`}>
+          <div className="space-y-5 p-4 md:p-5">
+            <div>
+              <div className="text-3xl font-semibold tracking-tight">{usd(annualFleetRevenue)}</div>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                The fleet delivered {num(current.loads)} loads in four weeks. At the same pace, it would deliver {num(annualFleetLoads)} loads over 52 weeks.
+              </p>
+            </div>
+            <table className="w-full text-right text-[13px]">
+              <thead className="text-xs text-muted">
+                <tr className="[&>th]:pb-2 [&>th]:font-medium">
+                  <th className="text-left">Week ending</th><th>Loads</th><th>Sales / load</th><th>Linehaul</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line border-y border-line">
+                {view.weeks.slice(-4).map(w => (
+                  <tr key={w.week} className="[&>td]:py-2.5">
+                    <td className="text-left">{w.label}</td><td>{num(w.loads)}</td>
+                    <td>{perLoad(w)}</td><td>{usd(w.revenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-semibold [&>td]:pt-2.5">
+                  <td className="text-left">4 weeks</td><td>{num(current.loads)}</td>
+                  <td>{perLoad(current)}</td><td>{usd(current.revenue)}</td>
+                </tr>
+              </tfoot>
+            </table>
+            <div className="rounded-xl border border-line bg-panel-2 p-3 text-[13px] text-ink-2">
+              <p className="font-medium text-ink">{usd(current.revenue, 2)} × {fourWeekPeriods} = {usd(annualFleetRevenue, 2)}</p>
+              <p className="mt-1">This estimate holds contract rates, freight mix and volume constant through all 52 weeks.</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button className={link} onClick={() => { setOpen(false); onSources(); }}>
+                <FileSearch size={13} /> Show inputs
+              </button>
+              <Link className={link} href="/directors/pricing">Model rate changes <ArrowRight size={13} /></Link>
+            </div>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 
@@ -242,7 +327,7 @@ function Trend({
               tick={axis}
               tickLine={false}
               axisLine={false}
-              tickFormatter={(v) => (ratio ? pct(Number(v), 0) : shortDollars.format(Number(v)))}
+              tickFormatter={(v) => (ratio ? pct(Number(v), 0) : formatPace(Number(v)))}
             />
             <Tooltip
               contentStyle={{ background: "var(--panel)", borderColor: "var(--line)", borderRadius: 10, fontSize: 12 }}

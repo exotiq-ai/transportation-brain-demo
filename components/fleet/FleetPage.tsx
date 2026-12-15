@@ -91,6 +91,7 @@ function Workspace({ data }: { data: Network }) {
   const mode = params.get("status") || "all";
   const filter = Object.hasOwn(filterNames, mode) ? mode : "all";
   const hub = config.hubs.find((h) => h.id === params.get("hub"));
+  const gateway = config.crossings.find((g) => g.id === params.get("gateway"));
   const unit = params.get("unit");
   const selected = data.units.find((u) => u.unit === unit);
   useEffect(() => {
@@ -110,13 +111,14 @@ function Workspace({ data }: { data: Network }) {
   useEffect(() => {
     setDirectory(false);
     setImmersive(false);
-  }, [unit, filter, hub]);
+  }, [unit, filter, hub, gateway]);
   const filtered = useMemo(
     () =>
       data.units
         .filter(
           (u) =>
             (!hub || u.hubId === hub.id) &&
+            (!gateway || u.manifest?.crossing === gateway.name) &&
             matches(u, filter) &&
             [u.unit, u.driver, u.currentLoadId, u.load?.lane, u.load?.customer, u.location]
               .join(" ")
@@ -124,7 +126,7 @@ function Workspace({ data }: { data: Network }) {
               .includes(query.trim().toLowerCase().replace(/^#/, "")),
         )
         .sort((a, b) => rank(a) - rank(b) || a.unit.localeCompare(b.unit)),
-    [data, filter, hub, query],
+    [data, filter, hub, query, gateway],
   );
   const shown = selected && !filtered.includes(selected) ? [selected, ...filtered] : filtered;
   const update = (patch: Record<string, string>) => {
@@ -137,7 +139,11 @@ function Workspace({ data }: { data: Network }) {
   }
   const pickHub = (id: string) => {
     setQuery("");
-    update({ unit: "", hub: id });
+    update({ unit: "", hub: id, gateway: "" });
+  };
+  const pickGateway = (id: string) => {
+    setQuery("");
+    update({ unit: "", hub: "", gateway: id, status: "border" });
   };
   const pickUnit = (u: FleetUnit) => {
     setDirectory(false);
@@ -158,7 +164,7 @@ function Workspace({ data }: { data: Network }) {
             setFilters(false);
             setDirectory(false);
             setQuery("");
-            update({ status: id === "all" ? "" : id, unit: "" });
+            update({ status: id === "all" ? "" : id, unit: "", gateway: "" });
           }}
           aria-pressed={filter === id}
           data-testid={"fleet-filter-" + id}
@@ -188,7 +194,7 @@ function Workspace({ data }: { data: Network }) {
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h1 className="text-[25px] font-semibold tracking-[-.04em]">Fleet map</h1>
           <span className="text-xs text-muted">
-            {formatTime(DEMO_NOW)} ET snapshot · {num(data.units.length)} units
+            {formatTime(DEMO_NOW)} ET snapshot · {num(data.units.length)} tractors · {config.crossings.length} gateways
           </span>
         </div>
         <div className="flex items-center gap-4">
@@ -273,6 +279,7 @@ function Workspace({ data }: { data: Network }) {
             hub={hub?.id}
             onUnit={pickUnit}
             onHub={pickHub}
+            onGateway={pickGateway}
             crossBorder={filter === "border"}
             onTime={selected ? setMinute : undefined}
           />
@@ -320,7 +327,7 @@ function Workspace({ data }: { data: Network }) {
                   <span className="truncate">
                     {selected
                       ? "Unit #" + selected.unit
-                      : (filter === "all" ? "Fleet" : filterNames[filter]) + " · " + filtered.length}
+                      : (gateway?.name ?? (filter === "all" ? "Fleet" : filterNames[filter])) + " · " + filtered.length}
                   </span>
                   {directory ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
                 </button>
@@ -398,6 +405,21 @@ function Workspace({ data }: { data: Network }) {
                     placeholder="Unit, driver, load or customer"
                   />
                 </div>
+                {(filter === "border" || gateway) && (
+                  <select
+                    className="w-full rounded-lg border border-line bg-panel text-sm h-10 lg:h-8 lg:text-xs px-2"
+                    aria-label="Border gateway"
+                    value={gateway?.id ?? ""}
+                    onChange={(e) => pickGateway(e.target.value)}
+                  >
+                    <option value="">All gateways</option>
+                    {config.crossings.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name} · {g.partner} ({data.units.filter((u) => u.manifest?.crossing === g.name).length})
+                      </option>
+                    ))}
+                  </select>
+                )}
                 {hub && (
                   <button
                     className="flex items-center gap-1.5 text-xs font-medium text-accent"

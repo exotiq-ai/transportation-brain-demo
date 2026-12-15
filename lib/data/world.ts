@@ -2,6 +2,7 @@
 // Nothing here is real. UI code must never import this file. Tools read it.
 import seedrandom from "seedrandom";
 import { interpolate, nearby, returnTrip, trackFor } from "@/lib/geo/routes";
+import { annualizedLinehaul } from "@/lib/kpi/linehaul";
 import { config } from "@/lib/config";
 import { storyline } from "@/lib/data/storyline";
 import { DAY, HOUR, DEMO_NOW, dayOfWeek, dayStart, iso, monthToDate, weekOfDay, calendarWeekStartDay } from "@/lib/time";
@@ -59,9 +60,6 @@ function haversineMiles(a: { lat: number; lon: number }, b: { lat: number; lon: 
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
   return 3959 * 2 * Math.asin(Math.sqrt(h));
 }
-// Generic southern reference points, used only to size cross-border mileage. Deliberately unnamed.
-const CROSSING_POINTS: Record<string, { lat: number; lon: number }> = { mx_a: { lat: 27.5, lon: -99.5 }, mx_b: { lat: 31.8, lon: -106.4 } };
-
 let cached: World | null = null;
 export function getWorld(): World {
   if (!cached) cached = build();
@@ -93,21 +91,23 @@ function build(): World {
   for (const o of config.hubs) {
     const dests = [
       ...config.hubs.filter((h) => h.id !== o.id).map((h) => ({ id: h.id, name: h.name, cross: false, miles: Math.round(haversineMiles(o, h) * 1.18) })),
-      ...config.crossings.map((c) => ({ id: c.id, name: c.name, cross: true, miles: Math.round(haversineMiles(o, CROSSING_POINTS[c.id] ?? CROSSING_POINTS.mx_a) * 1.15) })),
+      ...config.crossings.filter(c => config.gatewayLanes[o.id].includes(c.id)).map((c) => ({
+        id: c.id, name: c.name, cross: true, miles: Math.round(haversineMiles(o, c) * 1.15),
+      })),
     ];
     for (const d of dests) {
       const id = `${o.id}>${d.id}`;
-      const contract = d.cross ? between(2.3, 2.48) : Math.max(2.35, 3.05 - d.miles / 1400 + between(-0.08, 0.08));
+      const contract = d.cross ? between(2.28, 2.53) : Math.max(2.35, 3.05 - d.miles / 1400 + between(-0.08, 0.08));
       const storyIdx = underSpec.get(id);
-      const index = storyIdx ?? between(96, 107);
+      const index = storyIdx ?? between(95, 105);
       const phase = between(0, 6.28);
       const wobble0 = 1 + 0.008 * Math.sin(phase);
       const marketNow = contract / (index / 100);
       lanePhase.set(id, phase);
       laneBaseMarket.set(id, marketNow / wobble0);
-      laneWeekly.set(id, d.cross ? int(8, 13) : storyIdx ? int(54, 62) : int(40, 64));
+      laneWeekly.set(id, d.cross ? (d.id === "mx_a" ? int(10, 13) : int(4, 7)) : storyIdx ? int(53, 60) : int(34, 58));
       laneCustomers.set(id, d.cross
-        ? [custByName("Frontera Assembly Partners").id, pick(standard).id]
+        ? [custByName("Frontera Assembly Partners").id, pick(standard).id, pick(premium).id]
         : storyIdx ? [pick(premium).id, pick(premium).id] : [pick(premium).id, pick(standard).id, pick(standard).id]);
       lanes.push({
         id, originHubId: o.id, destination: d.name, destinationId: d.id, crossBorder: d.cross, practicalMiles: d.miles,
@@ -212,6 +212,18 @@ function build(): World {
     loads.push(...dayLoads);
   }
 
+  // Size the synthetic carrier by adjusting the contract book once, in cents per mile.
+  // Every downstream view still reads earned revenue from delivered loads and rates.
+  const initialPace = annualizedLinehaul(loads.filter(l => l.day >= -28)
+    .reduce((sum,l) => sum + l.loadedMiles * laneById.get(l.laneId)!.contractRatePerMile, 0));
+  const scale = config.fleet.annualLinehaulTarget / initialPace;
+  for (const lane of lanes) {
+    const initial = lane.contractRatePerMile;
+    lane.contractRatePerMile = Math.round(initial * scale * 100) / 100;
+    laneBaseMarket.set(lane.id, laneBaseMarket.get(lane.id)! * (lane.contractRatePerMile / initial));
+    lane.marketRatePerMile = marketRate(lane.id, 0);
+  }
+
   // ---- Shape deadhead: scale empty miles so each hub-week lands on its target ----
   const fleetBase = [0, 5.0, 5.1, 4.9, 5.0, 5.2, 5.1, 5.0, 4.9, 5.1, 5.0, 5.2];
   const hubOffset: Record<string, number> = { indiana: -0.3, charlotte: 0.4, darien: -0.1, detroit: 0.1, columbus: -0.2, cincinnati: 0.2 };
@@ -304,11 +316,13 @@ function build(): World {
       continue;
     }
     const hubLanes = lanes.filter((l) => l.originHubId === t.hubId);
-    let lane = rnd() < 0.09 ? pick(crossingLanesOf(t.hubId)) : pick(hubLanes.filter((l) => !l.crossBorder));
+    // Multi-day cross-border runs make up a larger share of units currently on the road.
+    const border = crossingLanesOf(t.hubId);
+    let lane = rnd() < 0.36 ? pick([...border, border[0], border[0]]) : pick(hubLanes.filter((l) => !l.crossBorder));
     if (loadedCount === askIdx) lane = crossingLanesOf(t.hubId)[0];
     if (t.unit === s.truck.unit) lane = laneById.get(truckLaneId) ?? lane;
     const driveHours = lane.practicalMiles / 48 + 2;
-    const progress = t.unit === s.truck.unit ? 0.61 : between(0.15, 0.85);
+    const progress = t.unit === s.truck.unit ? 0.61 : lane.crossBorder ? between(0.05, 0.995) : between(0.15, 0.85);
     const pickup = nowMs - driveHours * progress * HOUR;
     const id = `L-${activeSeq + loadedCount}`;
     loadedCount++;

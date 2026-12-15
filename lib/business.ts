@@ -1,5 +1,5 @@
 import { runPlan } from "@/lib/agents/run";
-import { pct, usd } from "@/lib/format";
+import { num, pct, usd } from "@/lib/format";
 import { businessView, type BusinessView } from "@/lib/kpi/business";
 import { dayToDateStr } from "@/lib/time";
 import type { CostRow, LaneSummaryRow, LoadRow } from "@/lib/tools/catalog";
@@ -25,8 +25,8 @@ export async function loadBusiness(role: Role) {
       // view is already aggregated. Never truncate the source adapter’s array.
       detail.data = { totalRecords: detail.data.loads.length, previewOnly: true, loads: detail.data.loads.slice(0, 3) };
       return {
-        reasoning: "I priced each delivered load at its weekly lane contract rate per loaded mile. I spread each day’s operating ledger across loaded and empty miles, then reconciled four weeks of customer totals to the fleet. Fuel, payroll and tolls are already in the ledger.",
-        answer: `Four weeks of linehaul sales totaled **${usd(view.current.revenue)}**. The estimated operating contribution was **${usd(view.current.contribution)}** at a ${pct(view.current.operatingRatio)} operating ratio. The top three customers accounted for ${pct(view.topShare)} of sales.`,
+        reasoning: "I priced delivered loads at the contract rate per loaded mile, then multiplied the last four weeks of sales by 13 to estimate a 52-week pace at the same volume and rates. I spread each day’s operating ledger across loaded and empty miles, then reconciled four weeks of customer totals to the fleet. Fuel, payroll and tolls are already in the ledger.",
+        answer: `The last **${num(view.current.loads)} delivered loads** generated **${usd(view.current.revenue)}** in four weeks, an annualized linehaul pace of **${usd(view.annualFleetRevenue)}**. The estimated operating contribution was **${usd(view.current.contribution)}** at a ${pct(view.current.operatingRatio)} operating ratio. The top three customers accounted for ${pct(view.topShare)} of sales.`,
       };
     },
   });

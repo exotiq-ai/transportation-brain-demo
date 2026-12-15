@@ -24,10 +24,16 @@ python scripts/build-map.py /path/to/layers
 pnpm test
 ```
 
-The generator clips the layers to part of North America, projects coordinates onto a fixed local grid, simplifies linework and joins nearby gaps in the road graph. It favors expressways, pins the six demo hubs and two placeholder crossings, and sends Detroit–Charlotte via the Charleston area for the seeded truck example. A change to hub IDs or their geography requires updating the generator and regenerating the assets.
+For an update limited to routes and place names, only the `roads` and `populated_places` layers are required. Run `python scripts/build-map.py --routes-only /path/to/layers`. Keep the IDs and coordinates in the generator aligned with `config.hubs` and `config.crossings` in `lib/config.ts`.
+
+## Offline coverage
+
+The six dispatch hubs connect to one another and to ten gateways along the US borders with Mexico and Canada. This yields 15 domestic and 60 gateway tracks. Actual demo loads use a subset of those pairs. The hub pairings, freight volumes and timing are simulated.
+
+The generator clips the layers to part of North America, projects coordinates onto a fixed local grid and joins nearby gaps in the road graph. It favors US expressways and keeps the Detroit–Charlotte example near Charleston, WV. The Otay Mesa track follows I-8 toward SR-125. The final approaches to Tecate, Port Huron and Windsor include illustrative waypoints where the source omits local roads. The short Detroit–Windsor trip uses a separate bridge approach so it stays within the metro area.
 
 - `public/network.json` holds vector paths for the basemap.
-- `places.json` holds the labels.
-- `corridors.json` holds one direction per corridor. `routes.ts` reverses tracks when required and interpolates position by distance.
+- `places.json` stores each label as `[name, x, y, population, state, country]`. Zero population indicates a supplemental gateway label. The location lookup includes small towns on western routes and keeps US approaches from showing a nearby city across the border.
+- `corridors.json` holds one direction per corridor. `routes.ts` caches the distances for each requested direction and interpolates positions using binary search. Only dispatch hubs participate in empty return trips.
 
 The playback represents plausible movement between synthetic pickup and delivery times. Empty units follow illustrative return trips. Breaks, weather, road restrictions, current traffic and customs delays are outside the model. Map distances never drive a financial calculation. Load mileage and simulated PC Miler records supply the business measures. The map is unsuitable for routing trucks or making compliance decisions.

@@ -28,6 +28,7 @@ import { KpiTile } from "@/components/shared/KpiTile";
 import { Card, SectionTitle, Sheet, Skeleton } from "@/components/ui";
 import { actorName, config } from "@/lib/config";
 import { t } from "@/lib/i18n/en";
+import { formatPace } from "@/lib/kpi/linehaul";
 import type { KpiStatus } from "@/lib/kpi";
 import { canSeeDirector, visibleTo } from "@/lib/permissions";
 import { loadDashboard } from "@/lib/selectors";
@@ -101,7 +102,7 @@ export function BriefPage() {
       ? {
           title: "Premium pricing",
           Icon: TrendingUp,
-          tag: "+$" + (lift / 1000000).toFixed(2) + "M",
+          tag: "+$" + (lift / 1000000).toFixed(1) + "M",
           tone: "text-good",
           summary: lanes.length + " lanes could earn more at market rates.",
           href: "/directors/pricing",
@@ -157,10 +158,25 @@ export function BriefPage() {
             </nav>
           )}
         </div>
-        <div className="flex items-center gap-2 text-xs font-medium text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted max-sm:mt-1.5">
+          {ceo && data?.salesPace && !business ? (
+            <>
+              <Link
+                data-testid="sales-pace"
+                href="/?view=business"
+                title="Four weeks of delivered linehaul × 13. Open business performance."
+                className="inline-flex items-center gap-1.5 hover:text-accent"
+              >
+                <strong className="text-ink tracking-tight text-sm">{formatPace(data.salesPace)}</strong>
+                <span className="hidden min-[1200px]:inline">annualized linehaul</span>
+                <span className="min-[1200px]:hidden">annualized</span>
+              </Link>
+              <span className="mx-1 h-3 border-l border-line-strong" />
+            </>
+          ) : null}
           <CalendarDays className="hidden size-3.5 sm:block" />
-          <span className="hidden sm:inline">{formatLongDate(DEMO_NOW)}</span>
-          <span className="sm:hidden">
+          <span className="hidden xl:inline">{formatLongDate(DEMO_NOW)}</span>
+          <span className="xl:hidden">
             {new Intl.DateTimeFormat("en-US", {
               weekday: "short",
               month: "short",
@@ -205,6 +221,7 @@ export function BriefPage() {
                       units={network.units}
                       onUnit={(u) => router.push("/fleet?unit=" + u.unit)}
                       onHub={(id) => router.push("/fleet?hub=" + id)}
+                      onGateway={(id) => router.push("/fleet?gateway=" + id + "&status=border")}
                     />
                     <div className="grid grid-cols-4 divide-x divide-line py-3 max-md:text-center">
                       {[

@@ -1,6 +1,6 @@
 # TruckingOS · Transportation Brain
 
-A clickable simulation for a contract carrier’s CEO and VP Operations. It starts at 6 AM Eastern on Wednesday, January 20, 2027. The scenario uses 420 tractors, 460 drivers, six home hubs and two approximate border destinations. Names, loads, customers, location history, performance and transactions are synthetic. The operating targets come from the discovery brief. Fleet size, departments, dates and hub geography are illustrative.
+A clickable simulation for a contract carrier’s CEO and VP Operations. It starts at 6 AM Eastern on Wednesday, January 20, 2027. The scenario uses 420 tractors, 460 drivers, six dispatch hubs and ten North American gateway pairs. The business model annualizes four weeks of simulated deliveries to roughly $100 million in linehaul sales. Driver names, loads, customers, location history, performance and transactions are synthetic. The operating targets come from the discovery brief. Fleet size, departments, dates and hub geography are illustrative.
 
 Read the [baseline review and presentation guide](DEMO_REVIEW.md), [original handoff](HANDOFF.md) and [decision log](DECISIONS.md). Open the [live Netlify demo](https://transportation-brain-preview.netlify.app/) or compare it with the [original preview](https://6b20bdd775ff03363949c389--transportation-brain-preview.netlify.app/).
 

@@ -5,8 +5,11 @@ import places from "./places.json";
 export type Point = [number, number];
 export type Track = { points: Point[]; distance: number[]; length: number };
 export const project = (lon: number, lat: number): Point => [(lon + 84) * 1000, (39 - lat) * 1280];
-export const cities = places as [string, number, number, number, string][];
+export const cities = places as [string, number, number, number, string, string][];
 export const basePoints = new Map(config.hubs.map((h) => [h.id, project(h.lon, h.lat)]));
+// Gateways can be destinations or reverse-trip origins. They are not
+// dispatch bases and must never participate in the empty-return rotation.
+const gatewayPoints = new Map(config.crossings.map((c) => [c.id, project(c.lon, c.lat)]));
 const network = corridors as unknown as Record<string, Point[]>;
 const tracks = new Map<string, Track>();
 
@@ -16,12 +19,14 @@ export function trackFor(from: string, to: string) {
   const key = from + ">" + to;
   const cached = tracks.get(key);
   if (cached) return cached;
-  const first = basePoints.get(from)!;
-  const last = basePoints.get(to);
-  const road = network[key] ?? network[to + ">" + from]?.slice().reverse();
-  const points = road ? [...road] : [first, last ?? first];
+  const first = basePoints.get(from) ?? gatewayPoints.get(from);
+  const last = basePoints.get(to) ?? gatewayPoints.get(to);
+  const points = network[key]?.slice() ?? network[to + ">" + from]?.slice().reverse();
+  // An unsupported pair should be caught during demo data generation.
+  // A straight line would misrepresent both location and distance.
+  if (!first || !last || !points) throw new Error(`No offline corridor for ${key}`);
   points[0] = first;
-  if (last) points[points.length - 1] = last;
+  points[points.length - 1] = last;
   const distance = [0];
   for (let i = 1; i < points.length; i++) {
     distance.push(distance[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
@@ -48,17 +53,27 @@ export function interpolate(track: Track, progress: number): { point: Point; ang
   return { point: [x + dx * t, y + dy * t], angle: Math.atan2(dy, dx) };
 }
 
+// The basemap labels both sides of the border. The simulated GPS feed
+// terminates at US gateways except for the short approach into Windsor.
+// City centroids on opposite banks can be closer than the actual hub.
+const routePlaces = cities
+  .filter(([name, , , , , country]) => country === "USA" || (country === "CAN" && name === "Windsor"))
+  .map(([name, x, y, , state]) => {
+    const pin = name === "Detroit" ? basePoints.get("detroit") : name === "Windsor" ? gatewayPoints.get("windsor") : undefined;
+    return { x: pin?.[0] ?? x, y: pin?.[1] ?? y, label: `near ${name}, ${state}` };
+  });
+
 export function nearby([x, y]: Point) {
   let best = Infinity,
     place = "";
-  for (const [name, cx, cy, , state] of cities) {
-    const d = (x - cx) ** 2 + (y - cy) ** 2;
+  for (const city of routePlaces) {
+    const d = (x - city.x) ** 2 + (y - city.y) ** 2;
     if (d < best) {
       best = d;
-      place = name + ", " + state;
+      place = city.label;
     }
   }
-  return "near " + place;
+  return place;
 }
 
 // Empty tractors are simulated returning to base from an adjacent hub.

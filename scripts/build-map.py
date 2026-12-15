@@ -18,7 +18,12 @@ from shapely import get_parts
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("layers", type=Path)
-layers = parser.parse_args().layers
+parser.add_argument(
+    "--routes-only", action="store_true",
+    help="Regenerate tracks and place labels without changing the basemap.",
+)
+args = parser.parse_args()
+layers = args.layers
 output = str(Path(__file__).resolve().parents[1])
 bb = (-130, 17, -52, 56)
 frame = box(*bb)
@@ -44,6 +49,8 @@ for layer, typ, tol in [
     ("lakes", "lake", 0.013),
     ("urban_areas", "city", 0.018),
 ]:
+    if args.routes_only and typ != "road":
+        continue
     for row in read(layer):
         dest = typ
         if typ == "road":
@@ -69,16 +76,18 @@ for layer, typ, tol in [
                 continue
             if not polygon and a.geom_type != "LineString":
                 continue
-            if typ == "road":
+            if typ == "road" and row.record.sov_a3 == "USA":
                 pts = [project(x, y) for x, y in a.coords]
                 for A, B in itertools.pairwise(pts):
-                    if -26000 < A[0] < 5700 and -6000 < A[1] < 15500:
+                    if -34500 < A[0] < 5700 and -6000 < A[1] < 15500:
                         G.add_edge(
                             A,
                             B,
                             weight=math.dist(A, B)
                             * (1 if dest == "interstate" else 1.42),
                         )
+            if args.routes_only:
+                continue
             simple = a.simplify(tol if dest != "interstate" else 0.007)
             path = (
                 "M"
@@ -99,6 +108,11 @@ states = dict(
 )
 states.update(
     {
+        "California": "CA",
+        "Utah": "UT",
+        "Idaho": "ID",
+        "Washington": "WA",
+        "Ontario": "ON",
         "New York": "NY",
         "West Virginia": "WV",
         "New Mexico": "NM",
@@ -112,22 +126,45 @@ states.update(
 places = []
 for rec in read("populated_places"):
     r = rec.record
-    if r.POP_MAX < 13000:
+    # Keep small towns on long western interstate stretches (e.g. Van
+    # Horn, Tucumcari and Gila Bend) in the position lookup.
+    if r.POP_MAX < 13000 and not (
+        r.ADM0_A3 == "USA" and -118 < r.LONGITUDE < -92 and 27 < r.LATITUDE < 37
+    ):
         continue
     places.append(
         [
-            r.NAME,
+            " ".join(r.NAME.split()),
             *project(r.LONGITUDE, r.LATITUDE),
             r.POP_MAX,
             states.get(r.ADM1NAME, r.ADM1NAME),
+            r.ADM0_A3,
         ]
     )
+# Keep the endpoint keys and coordinates aligned with lib/config.ts.
+# The population layer omits some communities. Zero marks supplemental
+# labels where the source supplies no population figure.
+gateways = {
+    "mx_a": (-99.50, 27.50),
+    "mx_b": (-106.40, 31.80),
+    "calexico": (-115.50, 32.67),
+    "otay": (-116.94, 32.55),
+    "nogales": (-110.94, 31.34),
+    "del_rio": (-100.93, 29.35),
+    "eagle_pass": (-100.51, 28.71),
+    "tecate": (-116.63, 32.58),
+    "windsor": (-83.06, 42.31),
+    "port_huron": (-82.43, 42.99),
+}
+for key, name, state in [
+    ("calexico", "Calexico", "CA"),
+    ("otay", "Otay Mesa", "CA"),
+    ("nogales", "Nogales", "AZ"),
+    ("tecate", "Tecate", "CA"),
+    ("port_huron", "Port Huron", "MI"),
+]:
+    places.append([name, *project(*gateways[key]), 0, state, "USA"])
 places.sort(key=lambda p: -p[3])
-geo = output + "/lib/geo/"
-with open(output + "/public/network.json", "w") as f:
-    json.dump(m, f, separators=(",", ":"))
-with open(geo + "places.json", "w") as f:
-    json.dump(places, f, separators=(",", ":"))
 hubs = {
     "detroit": (-83.05, 42.33),
     "indiana": (-86.16, 39.77),
@@ -135,8 +172,6 @@ hubs = {
     "cincinnati": (-84.51, 39.1),
     "columbus": (-83, 39.96),
     "charlotte": (-80.84, 35.23),
-    "mx_a": (-99.5, 27.5),
-    "mx_b": (-106.4, 31.8),
 }
 # Snap interchanges and small gaps in the simplified highway network
 grid = {}
@@ -150,20 +185,74 @@ for A in G.nodes:
     grid.setdefault((x, y), []).append(A)
 big = max(nx.connected_components(G), key=len)
 print(len(G), len(big))
-hub = {k: project(*v) for k, v in hubs.items()}
-start = {k: min(big, key=lambda n: math.dist(n, v)) for k, v in hub.items()}
-print(start)
+# Natural Earth omits the U.S. end of CA-94/188, the final Detroit
+# bridge approaches and short segments east of the I-69/I-94 merge.
+# Use a nearby interchange as the end of the routable highway graph.
+approaches = {
+    "tecate": [
+        (-116.319, 32.697), (-116.325, 32.674), (-116.349, 32.663),
+        (-116.381, 32.674), (-116.414, 32.671), (-116.448, 32.65),
+        (-116.474, 32.642), (-116.493, 32.625), (-116.528, 32.618),
+        (-116.571, 32.601), (-116.59, 32.603), (-116.608, 32.594),
+        (-116.62, 32.605), (-116.629, 32.596), (-116.625, 32.585),
+    ],
+    "windsor": [
+        (-83.138, 42.327), (-83.116, 42.335), (-83.096, 42.337),
+        (-83.092, 42.325), (-83.084, 42.323),
+    ],
+    "port_huron": [
+        (-82.487, 42.974), (-82.474, 42.983), (-82.465, 42.994),
+        (-82.459, 43.003), (-82.442, 43.003),
+    ],
+}
+# Illustrative Ambassador Bridge and Windsor terminal connector.
+bridge = [
+    (-83.077, 42.32), (-83.069, 42.31), (-83.06, 42.305),
+    (-83.056, 42.307),
+]
+downtown_detroit = [
+    (-83.056, 42.334), (-83.068, 42.335),
+    (-83.08, 42.329), (-83.084, 42.323),
+]
+
+
+def snap(coords):
+    point = project(*coords)
+    return min(big, key=lambda n: math.dist(n, point))
+
+
+locations = hubs | gateways
+endpoints = {k: project(*v) for k, v in locations.items()}
+start = {k: snap(approaches[k][0] if k in approaches else v) for k, v in locations.items()}
+charleston = snap((-81.63, 38.35))
+# Follow I-8 to the SR-125 approach. Roads on the other side of the
+# boundary can be closer in the generalized dataset.
+la_mesa = snap((-117.001, 32.777))
 routes = {}
-for A, B in itertools.combinations(hub.keys(), 2):
-    if "mx" in A:
-        continue
-    via = []
-    if A == "detroit" and B == "charlotte":
-        via = [min(big, key=lambda n: math.dist(n, project(-81.63, 38.35)))]
-    path = []
-    for a, b in itertools.pairwise([start[A], *via, start[B]]):
-        path.extend(nx.shortest_path(G, a, b, weight="weight"))
-    line = LineString([hub[A], *path, hub[B]]).simplify(6)
+pairs = itertools.chain(
+    itertools.combinations(hubs, 2),
+    itertools.product(hubs, gateways),
+)
+for A, B in pairs:
+    local = (A, B) == ("detroit", "windsor")
+    if local:
+        path = [project(*p) for p in downtown_detroit]
+    else:
+        via = []
+        if (A, B) == ("detroit", "charlotte"):
+            via.append(charleston)
+        if B == "otay":
+            via.append(la_mesa)
+        path = []
+        for a, b in itertools.pairwise([start[A], *via, start[B]]):
+            path.extend(nx.shortest_path(G, a, b, weight="weight"))
+        path.extend(project(*p) for p in approaches.get(B, [])[1:])
+    if B == "windsor":
+        path.extend(project(*p) for p in bridge)
+    tolerance = 1 if local else 6
+    line = LineString([endpoints[A], *path, endpoints[B]]).simplify(tolerance)
+    if len(line.coords) < 3 or not line.is_simple:
+        raise ValueError(f"Check corridor geometry for {A} to {B}")
     print(
         A,
         B,
@@ -172,5 +261,13 @@ for A, B in itertools.combinations(hub.keys(), 2):
         tuple(round(i) for i in line.interpolate(0.54, normalized=True).coords[0]),
     )
     routes[A + ">" + B] = [[int(x), int(y)] for x, y in line.coords]
+
+# Write only after all tracks have passed the geometry check.
+geo = output + "/lib/geo/"
+if not args.routes_only:
+    with open(output + "/public/network.json", "w") as f:
+        json.dump(m, f, separators=(",", ":"))
+with open(geo + "places.json", "w") as f:
+    json.dump(places, f, separators=(",", ":"))
 with open(geo + "corridors.json", "w") as f:
     json.dump(routes, f, separators=(",", ":"))

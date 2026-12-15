@@ -29,9 +29,9 @@ Judgment calls made where `HANDOFF.md` was silent or where two requirements pull
 - The generator scales empty miles per hub and week so the KPI functions return the storyline numbers (fleet 5.4%, Detroit 8.1%). Tests assert this through the tools, not by reading constants.
 - **Cost per mile and Detroit's empty miles.** The handoff says Detroit's empty miles are the second driver of cost-per-mile drift. Strictly, empty miles add cost and miles together, so they do not raise cost per *total* mile. The answer lists Detroit second, states the dollars (about $9,000 for the week), and says this plainly. I kept the handoff's ranking and did not invent a mechanism to make the math agree.
 - "Other" cost is the balancing line that lands each month on $2.03 and $1.99.
-- **Repricing value comes out at about $2.65 million a year** across six lanes. It is computed, not chosen: gap to market times loaded miles times 52. On roughly $95M of simulated revenue that is under 3%, well inside the 10 to 15% goal from the call. **Read it as an illustration. It is a product of invented rates.**
+- The synthetic fleet targets $100M of annual linehaul. The generator calibrates per-mile tariffs to the delivery mix and rounds to cents. The four-week sales ledger multiplied by 13 yields $100.02M. A market quote rounded to cents adds $2.62M across six lanes at full retention. The unrounded benchmark gap is $2.64M. Both are scenarios.
 - The diesel series, payroll totals, and FMCSA snapshot are invented values. The FMCSA tool output says it is not the carrier's public record.
-- Lane mileage is straight-line distance between approximate hub points times 1.18. Cross-border mileage uses two unnamed reference points. No border city is named.
+- The original two placeholder border destinations have been superseded by ten US gateway pairs, eight for Mexico and two for Canada. Dispatch bases and lane assignments remain illustrative. Lane mileage uses straight-line distances scaled by 1.18 domestically and 1.15 to the US side of a gateway. The map is for demonstration only.
 
 ## Tool layer
 

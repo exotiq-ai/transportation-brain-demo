@@ -17,7 +17,7 @@ const bundle = await build({
   target: "es2022",
   platform: "browser",
   alias: { "next/navigation": navigation, "next/link": navigation, "@": resolve(".") },
-  define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", "process.env.NEXT_PUBLIC_ADAPTER": '"mock"' },
+  define: { "process.env.NEXT_PUBLIC_COMPANY_NAME": JSON.stringify(process.env.NEXT_PUBLIC_COMPANY_NAME || ""), "process.env.NODE_ENV": '"production"', "process.env": "{}", "process.env.NEXT_PUBLIC_ADAPTER": '"mock"' },
   loader: { ".css": "empty", ".module.css": "local-css" },
   legalComments: "inline",
 });

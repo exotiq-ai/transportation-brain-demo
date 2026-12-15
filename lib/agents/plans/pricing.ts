@@ -37,8 +37,8 @@ export async function loadPricing(role: Role) {
       book = await readBook(ctx);
       const k = config.kpis.premiumLane;
       return {
-        reasoning: `I compared the last four weeks of McLeod service with DAT rates. I kept lanes above ${k.minOnTime}% on time and below ${k.maxRateIndex}% of market. I multiplied the gap per loaded mile by 52 weeks of average volume. Margin estimates use ${usd2(book.cpm)} per mile from the month-to-date fleet ledger, including empty miles.`,
-        answer: `${book.lanes.length} lanes qualify. Matching the unrounded market benchmark would add **${usd(book.marketGap)}** in annual revenue at unchanged volume. Individual quotes round to the nearest cent.`,
+        reasoning: `I multiplied four weeks of fleet linehaul sales by 13 to estimate a 52-week baseline, then compared McLeod service with DAT rates. I kept lanes above ${k.minOnTime}% on time and below ${k.maxRateIndex}% of market. I multiplied the gap per loaded mile by 52 weeks of average volume. Margin estimates use ${usd2(book.cpm)} per mile from the month-to-date fleet ledger, including empty miles.`,
+        answer: `Fleet linehaul is running at **${usd(book.annualFleetRevenue)} annualized**. ${book.lanes.length} lanes qualify. Matching the unrounded market benchmark would add **${usd(book.marketGap)}** in annual revenue at unchanged volume. Individual quotes round to the nearest cent.`,
       };
     },
   });

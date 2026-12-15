@@ -1,6 +1,7 @@
 // Four trailing weeks of delivered freight, annualized at the same weekly mix.
 import { config } from "@/lib/config";
 import { deadheadPct, onTimePct, sum } from "@/lib/kpi";
+import { annualizedLinehaul, fourWeekPeriods } from "@/lib/kpi/linehaul";
 import { costBreakdown, laneViews, type LaneView } from "@/lib/kpi/derive";
 import type { CostRow, LaneSummaryRow, LoadRow, MarketRateRow } from "@/lib/tools/catalog";
 
@@ -30,19 +31,19 @@ export function pricingBook(rows: LaneSummaryRow[], rates: MarketRateRow[], ledg
     const recent = rows.filter((r) => r.laneId === v.laneId);
     const loaded = sum(recent, (r) => r.loadedMiles);
     const empty = sum(recent, (r) => r.emptyMiles);
-    const annualRevenue = loaded * 13 * v.revenuePerMile;
-    const annualCost = (loaded + empty) * 13 * cpm;
+    const annualRevenue = annualizedLinehaul(sum(recent, r => r.loadedMiles * r.contractRatePerMile));
+    const annualCost = (loaded + empty) * fourWeekPeriods * cpm;
     const annualProfit = annualRevenue - annualCost;
     return {
-      ...v, annualMiles: loaded * 13, annualRevenue, annualCost, annualProfit,
-      margin: ratio(annualProfit, annualRevenue), breakEvenRate: loaded ? annualCost / (loaded * 13) : 0,
+      ...v, annualMiles: loaded * fourWeekPeriods, annualRevenue, annualCost, annualProfit,
+      margin: ratio(annualProfit, annualRevenue), breakEvenRate: loaded ? annualCost / (loaded * fourWeekPeriods) : 0,
       loads4wk: sum(recent, (r) => r.loads), emptyPct4wk: deadheadPct(loaded, empty),
       marketHistory: [...(rates.find((r) => r.laneId === v.laneId)?.history ?? [])].reverse(),
     };
   });
   const lanes = portfolio.filter((v) => v.underpriced).sort((a, b) => b.annualValue - a.annualValue);
   return {
-    portfolio, lanes, cpm, annualFleetRevenue: sum(rows, (r) => r.revenue) * 13,
+    portfolio, lanes, cpm, annualFleetRevenue: annualizedLinehaul(sum(rows, (r) => r.contractRatePerMile * r.loadedMiles)),
     marketGap: sum(lanes, (l) => l.annualValue),
   };
 }
@@ -84,6 +85,8 @@ export function priceScenario(book: PricingBook, selected: string[], terms: Pric
   });
   return {
     quotes, included, baseline, projected, delta, cost, gaps, remainingLanes: remaining.length,
+    annualFleetRevenue: book.annualFleetRevenue,
+    projectedFleetRevenue: book.annualFleetRevenue + delta,
     oldMargin: ratio(baseline - cost, baseline), newMargin: ratio(projected - cost, projected),
     laneLift: ratio(delta, baseline), fleetLift: ratio(delta, book.annualFleetRevenue),
     breakEven: ratio(baseline, full),

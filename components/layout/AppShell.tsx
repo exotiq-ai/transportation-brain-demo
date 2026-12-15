@@ -151,8 +151,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-frame flex h-dvh overflow-hidden" data-touring={demoStep !== null || undefined}>
       <aside className="hidden w-[194px] shrink-0 flex-col border-r border-line bg-panel lg:flex xl:w-[212px]">
-        <div className="flex h-[68px] shrink-0 items-center px-5">
+        <div className="flex min-h-[68px] flex-col shrink-0 justify-center items-start px-5">
           <Brand />
+          {config.company.name !== "Your Company" && <span className="ml-[40px] mt-0.5 text-[11px] font-semibold text-muted tracking-wide uppercase">{config.company.name}</span>}
         </div>
         <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           {sections.map((section) => (
@@ -200,7 +201,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <ArrowUpRight className="ml-auto size-3.5 text-muted" />
           </Link>
           <div data-testid="company-name" className="mb-2 truncate text-xs font-semibold text-muted">
-            {config.company.name === "Your Company" ? "Transportation Brain" : config.company.name}
+            {config.company.name === "Your Company" ? "Transportation Brain" : "U.S. · Mexico · Canada"}
           </div>
         </div>
       </aside>

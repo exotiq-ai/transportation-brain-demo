@@ -14,6 +14,7 @@ import { Button, Card, Sheet, Skeleton } from "@/components/ui";
 import { coveredLanes, laneEvidence, loadPricing, queuePrices } from "@/lib/agents/plans/pricing";
 import { config, directorBySlug } from "@/lib/config";
 import { num, pct, signed, usd, usd2 } from "@/lib/format";
+import { formatPace } from "@/lib/kpi/linehaul";
 import { priceScenario, type LaneQuote, type PriceScenario, type PricingBook, type PricingTerms } from "@/lib/kpi/pricing";
 import { canSeeDirector } from "@/lib/permissions";
 import { useApprovalsStore } from "@/lib/store/approvals";
@@ -57,6 +58,28 @@ function PricingWorkspace() {
   );
 }
 
+function FleetPace({ scenario, review = false }: { scenario: PriceScenario; review?: boolean }) {
+  const { annualFleetRevenue, projectedFleetRevenue } = scenario;
+  return (
+    <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted sm:text-[13px]">
+      <span>Annualized fleet linehaul</span>
+      <span className="inline-flex items-center gap-1.5 font-semibold text-ink" data-testid={review ? "pricing-review-pace" : "pricing-fleet-pace"}>
+        <span title={usd(annualFleetRevenue, 2)}>
+          <span className="sr-only">Current </span>{formatPace(annualFleetRevenue)}
+        </span>
+        {scenario.included.length > 0 && (
+          <>
+            <ArrowRight size={13} aria-hidden className="text-muted" />
+            <span title={usd(projectedFleetRevenue, 2)}>
+              <span className="sr-only">With this scenario </span>{formatPace(projectedFleetRevenue)}
+            </span>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
 function PricingBoard({ book }: { book: PricingBook }) {
   const compact = useCompact(compactQuery);
   const approvals = useApprovalsStore((s) => s.approvals);
@@ -93,8 +116,9 @@ function PricingBoard({ book }: { book: PricingBook }) {
             <>
               <div className="flex flex-wrap items-baseline gap-x-3 lg:mt-2">
                 <strong data-testid="pricing-delta" className={cn("text-[30px] leading-tight font-semibold tracking-tight xl:text-[36px]", scenario.delta < 0 && "text-bad")}>{moneyChange(scenario.delta)}</strong>
-                <span className={cn("text-[13px] font-medium", scenario.delta >= 0 ? "text-ink-2 lg:text-good" : "text-bad")}>{signed(scenario.laneLift, 1, "%")}<span className="hidden lg:inline"> on selected lanes</span></span>
+                <span className={cn("text-[13px] font-medium", scenario.delta >= 0 ? "text-ink-2 lg:text-good" : "text-bad")}>{signed(scenario.laneLift, 1, "%")}<span className="hidden lg:inline"> on selected lanes</span><span className="lg:hidden"> on lanes</span></span>
               </div>
+              <FleetPace scenario={scenario} />
               <div className="mt-1 flex flex-col gap-x-5 text-[13px] text-muted lg:flex-row lg:flex-wrap lg:gap-y-1 lg:text-xs">
                 <button aria-expanded={showGap} onClick={() => setShowGap(!showGap)} className="inline-flex items-center gap-1 text-accent hover:underline max-lg:order-last max-lg:h-11">
                   Fleet lift <b className="font-semibold">{signed(scenario.fleetLift, 2, "%")}</b> · Goal {config.kpis.revenueLift.min}–{config.kpis.revenueLift.max}%
@@ -105,6 +129,10 @@ function PricingBoard({ book }: { book: PricingBook }) {
               {showGap && (
                 <div className="mt-3 space-y-1 rounded-lg bg-panel-2 p-3 text-xs text-ink-2">
                   <h3 className="font-semibold text-ink">What it takes to reach the fleet goal</h3>
+                  <p>
+                    Four weeks of fleet linehaul sales annualize to {usd(scenario.annualFleetRevenue)}.
+                    Your scenario brings the total to {usd(scenario.projectedFleetRevenue)}.
+                  </p>
                   <p>At unchanged volume, the other {scenario.remainingLanes} lanes would need these average increases per loaded mile.</p>
                   {scenario.gaps.map((gap) => (
                     <div key={gap.goal} className="flex flex-wrap items-center justify-between gap-x-2 border-t border-line pt-1">
@@ -118,6 +146,7 @@ function PricingBoard({ book }: { book: PricingBook }) {
             </>
           ) : (
             <div className="my-3 flex min-h-28 lg:my-0 lg:mt-4 lg:min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line-strong text-sm text-muted">
+              <FleetPace scenario={scenario} />
               Select lanes to compare rates and volume.
               <Button size="sm" className="max-lg:h-11" onClick={() => setSelected(all)}>Select all lanes</Button>
             </div>
@@ -457,6 +486,7 @@ function ReviewPanel({ scenario, terms, excluded, onClose, onQueued }: {
         <div>
           <div className={caption}>Annual change for {lanesLabel(scenario.included.length)}</div>
           <div className={cn("mt-1 text-3xl font-semibold tracking-tight", scenario.delta < 0 && "text-bad")}>{moneyChange(scenario.delta)}</div>
+          <FleetPace scenario={scenario} review />
           <div className="mt-1 text-[13px] text-muted">Est. margin {pct(scenario.oldMargin)} → {pct(scenario.newMargin)} · Break-even at {pct(scenario.breakEven)}</div>
         </div>
         <ul className="divide-y divide-line border-y border-line">

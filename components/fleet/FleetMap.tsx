@@ -48,11 +48,13 @@ type Props = {
   crossBorder?: boolean;
   onUnit: (u: FleetUnit) => void;
   onHub: (id: string) => void;
+  onGateway?: (id: string) => void;
   onTime?: (minutes: number) => void;
 };
 const layerNames = {
   units: "Tractor positions",
-  hubs: "Home hubs",
+  hubs: "Planning hubs",
+  gateways: "Border gateways",
   routes: "Freight corridors",
   roads: "Highways",
   labels: "Place names",
@@ -77,6 +79,7 @@ export function FleetMap({
   crossBorder,
   onUnit,
   onHub,
+  onGateway,
   onTime,
 }: Props) {
   const handheld = useCompact("(max-width: 1023px)");
@@ -116,6 +119,7 @@ export function FleetMap({
     speed,
     onUnit,
     onHub,
+    onGateway,
   });
   useEffect(() => {
     settings.current = {
@@ -131,6 +135,7 @@ export function FleetMap({
       speed,
       onUnit,
       onHub,
+      onGateway,
     };
   });
   useEffect(() => {
@@ -162,7 +167,13 @@ export function FleetMap({
     });
     const fit = (mode: Command) => {
       const { selected, hub } = settings.current;
-      if (mode === "wide") return { x: -8500, y: 5050, scale: Math.min((w - 98) / 28500, (h - 145) / 19800) };
+      if (mode === "wide") {
+        const scale = Math.max(
+          0.005,
+          Math.min((w - (w < 500 ? 68 : 127)) / 36500, (h - (compact ? 88 : isWall ? 215 : 172)) / 19700),
+        );
+        return { x: -14100, y: 4780 + (compact ? 0 : isWall ? 9 : 24) / scale, scale };
+      }
       if (mode === "fit" && selected?.route) {
         const xs = selected.route.points.map((p) => p[0]),
           ys = selected.route.points.map((p) => p[1]);
@@ -183,16 +194,16 @@ export function FleetMap({
       return regional();
     };
     const constrain = (camera: Camera) => ({
-      x: limit(camera.x, -24500, 7400),
+      x: limit(camera.x, -36700, 7400),
       y: limit(camera.y, -7000, 15400),
-      scale: limit(camera.scale, 0.012, 0.68),
+      scale: limit(camera.scale, 0.005, 0.68),
     });
     const tracking = (on: boolean) => {
       follow = on;
       setFollowing(on);
     };
     const zoom = (n: number, px = w / 2, py = h / 2) => {
-      const s = limit(target.scale * n, 0.012, 0.68);
+      const s = limit(target.scale * n, 0.005, 0.68);
       target = constrain({
         x: cam.x + (px - w / 2) * (1 / cam.scale - 1 / s),
         y: cam.y + (py - h / 2) * (1 / cam.scale - 1 / s),
@@ -215,7 +226,9 @@ export function FleetMap({
         el.getContext("2d")!.setTransform(ratio, 0, 0, ratio, 0, 0);
       }
       target = constrain(
-        fit(settings.current.selected || settings.current.hub ? "fit" : settings.current.crossBorder ? "wide" : "home"),
+        fit(
+          settings.current.selected || settings.current.hub ? "fit" : settings.current.readings.size ? "home" : "wide",
+        ),
       );
       if (!cam.scale)
         cam = reduced
@@ -351,7 +364,7 @@ export function FleetMap({
       if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
       if (pinch && pointers.size >= 2) {
         const { x, y, d } = pair();
-        const scale = limit((pinch.scale * d) / pinch.d, 0.012, 0.68);
+        const scale = limit((pinch.scale * d) / pinch.d, 0.005, 0.68);
         cam = target = constrain({ x: pinch.x - x / scale, y: pinch.y - y / scale, scale });
         dirty = true;
         return;
@@ -378,6 +391,7 @@ export function FleetMap({
         const item = pick(e);
         if (item?.unit) settings.current.onUnit(item.unit);
         if (item?.hub) settings.current.onHub(item.hub);
+        if (item?.gateway) settings.current.onGateway?.(item.gateway);
       }
       start = undefined;
       setHover(undefined);
@@ -407,7 +421,7 @@ export function FleetMap({
       setPopover(false);
       setLayers(initialLayers);
     }
-    command.current(crossBorder && !hub && !selected ? "wide" : "fit");
+    command.current(!hub && !selected && (!wall || wall === "dispatch") ? "wide" : "fit");
   }, [selected, hub, crossBorder, wall]);
   const seek = (minutes: number) => {
     time.current = minutes;
@@ -446,7 +460,7 @@ export function FleetMap({
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-[#09172ae6] to-transparent px-4 pt-3.5 pb-8">
           <span className="flex items-center gap-2 text-sm font-semibold">
             <span className="h-2 w-2 rounded-full bg-teal-300 shadow-[0_0_0_4px_#2dd4bf21]" />
-            Fleet overview
+            {config.company.name === "Your Company" ? "Fleet overview" : config.company.name}
           </span>
           <Link
             className="pointer-events-auto flex items-center gap-1.5 rounded-md border border-white/20 bg-[#142335d9] px-2.5 py-1.5 text-xs font-medium hover:bg-[#284169]"
@@ -487,7 +501,7 @@ export function FleetMap({
           className={mapButton}
           title="Recenter map"
           aria-label="Recenter map"
-          onClick={() => command.current(crossBorder && !hub && !selected ? "wide" : "fit")}
+          onClick={() => command.current(!hub && !selected && lens === "dispatch" ? "wide" : "fit")}
         >
           <Crosshair className={icon} />
         </button>
@@ -508,7 +522,7 @@ export function FleetMap({
                   onClick={() => {
                     setLens(key as Lens);
                     setLayers({ ...layers, hubs: true });
-                    command.current("home");
+                    command.current(key === "dispatch" ? "wide" : "home");
                     setPopover(false);
                   }}
                 >
@@ -554,7 +568,7 @@ export function FleetMap({
               setLens(e.target.value as Lens);
               setLayers({ ...layers, hubs: true });
               setPopover(false);
-              command.current("home");
+              command.current(e.target.value === "dispatch" ? "wide" : "home");
             }}
             className="mb-2 h-8 w-full cursor-pointer rounded-md border border-white/25 bg-[#192e48] px-1.5 text-xs text-white"
           >
@@ -599,7 +613,7 @@ export function FleetMap({
               onChange={(e) => {
                 setLens(e.target.value as Lens);
                 setLayers({ ...layers, hubs: true });
-                command.current("home");
+                command.current(e.target.value === "dispatch" ? "wide" : "home");
               }}
             >
               {Object.entries(lenses).map(([k, v]) => (
@@ -615,7 +629,10 @@ export function FleetMap({
               "flex w-auto items-center gap-2 px-3 text-xs font-medium",
               selected && "max-lg:hidden",
             )}
-            onClick={() => command.current(wide ? "home" : "wide")}
+            onClick={() => {
+              if (!wide) setLens("dispatch");
+              command.current(wide ? "home" : "wide");
+            }}
           >
             <Maximize2 className="hidden size-3.5 lg:block" />
             {wide ? "Regional view" : "All corridors"}
@@ -651,6 +668,11 @@ export function FleetMap({
                 {hover.unit.load?.lane ?? "Returning to " + hover.unit.hub}
               </div>
             </>
+          ) : hover.gateway ? (
+            <>
+              {config.crossings.find((g) => g.id === hover.gateway)?.name} ·{" "}
+              {units.filter((u) => u.load?.laneId.endsWith(">" + hover.gateway)).length} loads
+            </>
           ) : (
             <>
               {hubName} · {units.filter((u) => u.hubId === hover.hub).length} units
@@ -682,7 +704,13 @@ export function FleetMap({
             </button>
           )}
           {lens !== "dispatch" && (
-            <button onClick={() => setLens("dispatch")} className="text-white hover:underline">
+            <button
+              onClick={() => {
+                setLens("dispatch");
+                command.current("wide");
+              }}
+              className="text-white hover:underline"
+            >
               {legend[lens]} ×
             </button>
           )}

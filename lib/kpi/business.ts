@@ -1,4 +1,5 @@
 import { deadheadPct, onTimePct, sum } from "@/lib/kpi";
+import { annualizedLinehaul, fourWeekPeriods } from "@/lib/kpi/linehaul";
 import { costBreakdown } from "@/lib/kpi/derive";
 import { dayLabel, weekOfDay, weekRange } from "@/lib/time";
 import type { CostRow, LaneSummaryRow, LoadRow } from "@/lib/tools/catalog";
@@ -92,6 +93,8 @@ export function businessView(summary: LaneSummaryRow[], ledger: CostRow[], loads
   const last = weeks[11];
   const previous = weeks[10];
   return {
+    annualFleetRevenue: annualizedLinehaul(current.revenue),
+    annualFleetLoads: current.loads * fourWeekPeriods,
     weeks, customers, current, prior, last, topShare: sum(customers.slice(0, 3), c => c.share),
     deltas: {
       sales: ratio(last.revenue - previous.revenue, previous.revenue),

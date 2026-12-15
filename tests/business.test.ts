@@ -13,6 +13,9 @@ describe("CEO business performance", () => {
     const { customers, current, weeks } = view;
     expect(weeks).toHaveLength(12);
     expect(current.revenue * 13).toBeCloseTo(book.annualFleetRevenue);
+    expect(view.annualFleetRevenue).toBe(book.annualFleetRevenue);
+    expect(view.annualFleetLoads).toBe(sum(customers, c => c.loads) * 13);
+    expect(view.annualFleetLoads).toBe(sum(book.portfolio, lane => lane.loads4wk) * 13);
     expect(current.cost).toBeCloseTo(view.recentCost.total);
     expect(current.operatingRatio + current.margin).toBeCloseTo(100);
     expect(view.topShare).toBeCloseTo(sum(customers.slice(0, 3), c => c.share));
@@ -43,6 +46,8 @@ describe("CEO business performance", () => {
     const loads = [{ day: -1, status: "delivered", laneId: "a", loadedMiles: 101, emptyMiles: 9, revenue: 236, onTime: true }] as LoadRow[];
     const view = businessView(summary, ledger, loads);
     expect(view.customers[0].revenue).toBeCloseTo(236.34);
+    expect(view.annualFleetRevenue).toEqual(3072.42);
+    expect(view.annualFleetLoads).toEqual(13);
     expect(view.customers[0].emptyCost).toEqual(18);
     expect(view.customers[0].contribution).toBeCloseTo(16.34);
     expect(() => businessView(summary, ledger, [])).toThrow(/reconcile/);

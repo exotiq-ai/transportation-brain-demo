@@ -4,7 +4,7 @@ import { position, signal, type FleetUnit, type Reading } from "@/lib/kpi/fleet"
 
 export type Camera = { x: number; y: number; scale: number };
 type LabelBox = { left: number; top: number; width: number; height: number };
-export type Hit = { x: number; y: number; unit?: FleetUnit; hub?: string; box?: LabelBox };
+export type Hit = { x: number; y: number; unit?: FleetUnit; hub?: string; gateway?: string; box?: LabelBox };
 
 // Reserve space for values in geographic order. Adjacent midwestern hubs
 // can be less than a line of text apart at the regional zoom level.
@@ -25,8 +25,22 @@ function metricLabel(x: number, y: number, width: number, w: number, h: number, 
   used.push(box);
   return box;
 }
-export type Layers = { routes: boolean; units: boolean; hubs: boolean; labels: boolean; roads: boolean };
-export const initialLayers: Layers = { routes: true, units: true, hubs: true, labels: true, roads: true };
+export type Layers = {
+  routes: boolean;
+  units: boolean;
+  hubs: boolean;
+  gateways: boolean;
+  labels: boolean;
+  roads: boolean;
+};
+export const initialLayers: Layers = {
+  routes: true,
+  units: true,
+  hubs: true,
+  gateways: true,
+  labels: true,
+  roads: true,
+};
 export const colors: Record<string, string> = {
   loaded: "#52e7ff",
   late: "#ff6754",
@@ -145,8 +159,8 @@ export function drawBase(
     c.fill(map.lake, "evenodd");
     stroke(map.lake, "#395165", 0.9);
     stroke(map.state, "#435368", 1);
-    if (layers.roads) {
-      stroke(map.road, "#2a4054", s > 0.075 ? 0.8 : 0.58);
+    if (layers.roads && s >= 0.011) {
+      if (s > 0.019) stroke(map.road, "#2a4054", s > 0.075 ? 0.8 : 0.58);
       stroke(map.interstate, "#40566a", s > 0.075 ? 1.4 : 0.93);
     }
   }
@@ -180,6 +194,11 @@ export function drawBase(
     const [x, y] = screen(basePoints.get(hub.id)!, cam, w, h);
     if (layers.hubs) cells.push([x - 70, y, 140]);
   }
+  if (layers.gateways && s < 0.026)
+    for (const g of crossings) {
+      const [x, y] = screen(g.point, cam, w, h);
+      cells.push([x - 62, y, 130]);
+    }
   if (layers.labels) {
     if (s > 0.021)
       for (const [name, lon, lat] of regions) {
@@ -246,14 +265,6 @@ export function drawTraffic(
     c.stroke();
     c.setLineDash([]);
   }
-  if (layers.hubs && units.some((u) => u.manifest))
-    for (const crossing of crossings) {
-      const [x, y] = screenPos(crossing.point);
-      if (x < 0 || x > w || y < 0 || y > h) continue;
-      c.fillStyle = "#c5a4ff";
-      c.fillRect(x - 4, y - 4, 8, 8);
-      label(c, crossing.name, x + 9, y, "#dccaff", 11.5, 650);
-    }
   if (layers.units) {
     const taken = new Set<number>();
     // Rank by urgency when several units share the same few pixels.
@@ -294,6 +305,48 @@ export function drawTraffic(
       c.globalAlpha = 1;
     }
   }
+  // Labels share the exact bounds used for pointer hit-testing. At the
+  // continental scale keep neighboring gateway pins visible, but thin text.
+  if (layers.gateways && !readings.size) {
+    const counts = new Map<string, number>();
+    for (const u of units) if (u.manifest) counts.set(u.manifest.crossing, (counts.get(u.manifest.crossing) ?? 0) + 1);
+    const occupied: LabelBox[] = [];
+    for (const g of crossings) {
+      const count = counts.get(g.name);
+      if (!count || (selected && selected.manifest?.crossing !== g.name)) continue;
+      const [x, y] = screenPos(g.point);
+      if (x < 0 || x > w || y < 0 || y > h) continue;
+      const color = "#60e4cf";
+      circle(c, x, y, 9, "#29d7bf37");
+      circle(c, x, y, 5.2, "#e3fff9");
+      circle(c, x, y, 3.5, "#078a81");
+      hits.push({ x, y, gateway: g.id });
+      if (g.country === "CA" && layers.hubs && cam.scale < 0.048) continue;
+      if (cam.scale < 0.013 && counts.size > 3 && !["mx_a", "mx_b", "calexico"].includes(g.id)) continue;
+      const name = g.id === "windsor" ? "Windsor" : g.name;
+      const width = Math.round(name.length * 6.7 + 12);
+      const offset = g.id === "mx_b" || g.id === "calexico" ? -25 : 14;
+      const tight = g.id === "mx_a" && (h < 385 || y > h - 76);
+      const left = Math.min(w - width - 4, Math.max(4, tight ? x + 10 : x - width / 2));
+      const top = tight ? y - 22 : y + offset;
+      if (
+        top < 4 ||
+        top + 20 > h - 3 ||
+        occupied.some(
+          (o) => top < o.top + 24 && top + 24 > o.top && left < o.left + o.width + 6 && left + width + 6 > o.left,
+        )
+      )
+        continue;
+      const box = { left, top, width, height: 20 };
+      occupied.push(box);
+      c.beginPath();
+      c.roundRect(left, top, width, 20, 4);
+      c.fillStyle = "#072632ee";
+      c.fill();
+      label(c, name, left + 6, top + 10, color, 11.5, 650);
+      hits.push({ x: left + width / 2, y: top + 10, gateway: g.id, box });
+    }
+  }
   if (layers.hubs) {
     const used: LabelBox[] = [];
     const hubs = config.hubs.map((hub) => ({ hub, point: screenPos(basePoints.get(hub.id)!) }));
@@ -301,7 +354,11 @@ export function drawTraffic(
     hubs.forEach(({ hub, point: [x, y] }, i) => {
       if (x < -50 || x > w + 50 || y < -5 || y > h + 5) return;
       const count = units.filter((u) => u.hubId === hub.id).length;
-      const showName = cam.scale > 0.022 || ["darien", "detroit", "charlotte", "cincinnati"].includes(hub.id);
+      const showName =
+        cam.scale > 0.022 ||
+        ["detroit", "charlotte"].includes(hub.id) ||
+        (cam.scale > 0.012 && hub.id === "darien") ||
+        (cam.scale > 0.016 && hub.id === "cincinnati");
       const reading = readings.get(hub.id);
       const text = hub.name;
       const tint = reading?.color ?? "#5a9dff";

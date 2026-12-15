@@ -3,7 +3,8 @@ import { coveredLanes, laneEvidence, loadPricing, queuePrices } from "@/lib/agen
 import { underpricedPlan } from "@/lib/agents/plans/money";
 import { runPlan } from "@/lib/agents/run";
 import { sum } from "@/lib/kpi";
-import { priceScenario, portfolioSummary } from "@/lib/kpi/pricing";
+import type { LaneSummaryRow } from "@/lib/tools/catalog";
+import { priceScenario, portfolioSummary, pricingBook } from "@/lib/kpi/pricing";
 import { useApprovalsStore } from "@/lib/store/approvals";
 import { useAuditStore } from "@/lib/store/audit";
 
@@ -31,12 +32,28 @@ describe("premium lane pricing", () => {
     }
   });
 
+  it("uses the contract in effect each week when calculating the full fleet baseline", () => {
+    const rows = [2.74, 2.74, 2.66, 2.66].map((contractRatePerMile, week) => ({
+      week, contractRatePerMile, laneId: "A", loadedMiles: 101, emptyMiles: 7,
+      loads: 1, delivered: 1, onTime: 1, revenue: Math.round(101 * contractRatePerMile),
+    })) as LaneSummaryRow[];
+    const book = pricingBook(rows, [], []);
+    expect(book.annualFleetRevenue).toEqual(14180.4);
+    expect(book.portfolio[0].annualRevenue).toEqual(book.annualFleetRevenue);
+  });
+
   it("holds costs constant when volume falls and matches the revenue break-even point", async () => {
     const { book } = await loadPricing("ceo");
     const ids = [book.lanes[0].laneId];
     const full = priceScenario(book, ids, atMarket);
     const stress = priceScenario(book, ids, { marketPct: 100, retainedPct: 80 });
     expect(stress.included).toHaveLength(1);
+    expect(full.annualFleetRevenue).toEqual(book.annualFleetRevenue);
+    expect(stress.annualFleetRevenue).toEqual(full.annualFleetRevenue);
+    const untouched = sum(book.portfolio.filter(l => !ids.includes(l.laneId)), l => l.annualRevenue);
+    expect(stress.projectedFleetRevenue).toBeCloseTo(untouched + stress.projected);
+    expect(full.projectedFleetRevenue).toBeCloseTo(untouched + full.projected);
+    expect(priceScenario(book, [], atMarket).projectedFleetRevenue).toEqual(book.annualFleetRevenue);
     expect(stress.cost).toEqual(full.cost);
     expect(stress.projected).toBeCloseTo(full.projected * 0.8);
     expect(stress.newMargin).toBeCloseTo(100 * (stress.projected - stress.cost) / stress.projected);

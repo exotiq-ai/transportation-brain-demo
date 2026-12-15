@@ -76,7 +76,8 @@ export const config = {
   },
 
   fleet: {
-    trucks: 420, // UNKNOWN, placeholder
+    annualLinehaulTarget: 100_000_000, // Scenario sizing only. Never used as a dashboard result.
+    trucks: 420, // illustrative tractor count
     drivers: 460, // UNKNOWN, placeholder
     loadsPerDriverPerWeek: 4.5,
     milesPerGallon: 6.2,
@@ -100,10 +101,28 @@ export const config = {
     { id: "cincinnati", name: "Cincinnati", state: "OH", lat: 39.1, lon: -84.51, share: 0.17, verified: false },
   ] as HubConfig[],
 
+  // Public border geography. Contract lane pairings and activity are hypothetical.
   crossings: [
-    { id: "mx_a", name: "Mexico crossing A" },
-    { id: "mx_b", name: "Mexico crossing B" },
-  ],
+    { id: "mx_a", name: "Laredo", partner: "Nuevo Laredo", country: "MX", lat: 27.5, lon: -99.5 },
+    { id: "mx_b", name: "El Paso", partner: "Ciudad Juárez", country: "MX", lat: 31.8, lon: -106.4 },
+    { id: "calexico", name: "Calexico", partner: "Mexicali", country: "MX", lat: 32.67, lon: -115.5 },
+    { id: "otay", name: "Otay Mesa", partner: "Tijuana", country: "MX", lat: 32.55, lon: -116.94 },
+    { id: "nogales", name: "Nogales", partner: "Nogales, Sonora", country: "MX", lat: 31.34, lon: -110.94 },
+    { id: "del_rio", name: "Del Rio", partner: "Ciudad Acuña", country: "MX", lat: 29.35, lon: -100.93 },
+    { id: "eagle_pass", name: "Eagle Pass", partner: "Piedras Negras", country: "MX", lat: 28.71, lon: -100.51 },
+    { id: "tecate", name: "Tecate", partner: "Tecate, Baja California", country: "MX", lat: 32.58, lon: -116.63 },
+    { id: "windsor", name: "Detroit–Windsor", partner: "Windsor", country: "CA", lat: 42.31, lon: -83.06 },
+    { id: "port_huron", name: "Port Huron", partner: "Sarnia", country: "CA", lat: 42.99, lon: -82.43 },
+  ] as {id:string;name:string;partner:string;country:"MX"|"CA";lat:number;lon:number}[],
+
+  gatewayLanes: {
+    indiana: ["mx_a", "mx_b", "del_rio", "windsor"],
+    charlotte: ["mx_a", "eagle_pass", "nogales", "windsor"],
+    darien: ["mx_a", "mx_b", "calexico", "port_huron"],
+    detroit: ["mx_a", "del_rio", "otay", "mx_b"],
+    columbus: ["mx_a", "eagle_pass", "tecate", "windsor"],
+    cincinnati: ["mx_a", "nogales", "calexico", "port_huron"],
+  } as Record<string, string[]>,
 
   // Targets from the recorded call.
   kpis: {
