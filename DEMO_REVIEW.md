@@ -8,7 +8,7 @@ Start with **“Which decision actually needs me this morning?”** Show Detroit
 
 One particularly useful result is a shortfall. Repricing the six qualifying lanes to simulated market rates at full retention would add about **$2.65M a year** in linehaul revenue. That is approximately **12.8% on those lanes and 2.7% across the fleet**. It still leaves about **$7.24M** to reach even the lower end of the 10–15% goal. In Pricing & revenue, lower retained volume through roughly 89% and watch the upside disappear. The exercise exposes what else the team needs to learn before setting a target.
 
-All figures below belong to a repeatable fictional scenario. The November 20 discussion, the supplied architecture diagram, [handoff](HANDOFF.md) and [original preview](https://transportation-brain-preview.netlify.app/) informed the review. The baseline code was revision `da77936`. The live review included the CEO brief, Operations, system inventory, unit lookup and a switch to VP Operations. I also inspected the source, scripted plans, permissions, data generators and tests. I did not connect to the carrier’s systems.
+All figures below belong to a repeatable fictional scenario. The November 20 discussion, the supplied architecture diagram, [handoff](HANDOFF.md) and [original preview](https://6b20bdd775ff03363949c389--transportation-brain-preview.netlify.app/) informed the review. The baseline code was revision `da77936`. The live review included the CEO brief, Operations, system inventory, unit lookup and a switch to VP Operations. I also inspected the source, scripted plans, permissions, data generators and tests. I did not connect to the carrier’s systems.
 
 ## Rating the original
 

@@ -2,7 +2,7 @@
 
 A clickable simulation for a contract carrier’s CEO and VP Operations. It starts at 6 AM Eastern on Wednesday, January 20, 2027. The scenario uses 420 tractors, 460 drivers, six home hubs and two approximate border destinations. Names, loads, customers, location history, performance and transactions are synthetic. The operating targets come from the discovery brief. Fleet size, departments, dates and hub geography are illustrative.
 
-Read the [baseline review and presentation guide](DEMO_REVIEW.md), [original handoff](HANDOFF.md) and [decision log](DECISIONS.md). The original [Netlify preview](https://transportation-brain-preview.netlify.app/) is a separate baseline.
+Read the [baseline review and presentation guide](DEMO_REVIEW.md), [original handoff](HANDOFF.md) and [decision log](DECISIONS.md). Open the [live Netlify demo](https://transportation-brain-preview.netlify.app/) or compare it with the [original preview](https://6b20bdd775ff03363949c389--transportation-brain-preview.netlify.app/).
 
 ## Present
 
@@ -48,7 +48,7 @@ The browser suite builds and runs the gated app on port 3210. If Chromium is mis
 | `NEXT_PUBLIC_COMPANY_NAME` | Optional display name. An unconfirmed company uses the generic prototype identity. |
 | `DEMO_NOW` | Optional build-time override. Scenario dates and weekly comparisons are designed around the default Wednesday. |
 
-The app includes the repo’s Netlify configuration. This branch makes no changes to the hosted site. The passcode and browser role switcher are demonstration controls. Never put live credentials or private production data into this client.
+The Netlify project uses a manual deploy from the repository root. A GitHub push alone does not publish a build. The project uses Node 22, pnpm and the Netlify Next.js plugin specified in `netlify.toml`. The passcode and browser role switcher are demonstration controls. Never put live credentials or private production data into this client.
 
 ## Code map
 

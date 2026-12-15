@@ -85,7 +85,7 @@ Judgment calls made where `HANDOFF.md` was silent or where two requirements pull
 
 ## Fleet command update · December 15, 2026
 
-This section supersedes the original notes about deployment status, director previews, table-only navigation and the absence of a remote. The source is the transportation-brain-demo GitHub repository. The Netlify site was reviewed as the baseline. All new work is local to the prototype branch.
+This section supersedes the original notes about deployment status, director previews, table-only navigation and the absence of a remote. The source is the transportation-brain-demo GitHub repository. The [previous Netlify deployment](https://6b20bdd775ff03363949c389--transportation-brain-preview.netlify.app/) is the review baseline. The release uses the existing Netlify site and its open preview setting. The project is deployed manually from the GitHub main branch.
 
 ### Demonstration and data
 
