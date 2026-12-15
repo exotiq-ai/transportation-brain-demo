@@ -1,0 +1,84 @@
+# Decisions
+
+Judgment calls made where `HANDOFF.md` was silent or where two requirements pulled apart. Each one can be changed. Items marked **Confirm** need an answer from Gregory or the client.
+
+## Needs confirmation
+
+| # | Item | What was done | Where |
+|---|---|---|---|
+| 1 | **Confirm:** LiteCheck category | Labeled "Operations", shown as "Operations (unconfirmed)" on the System Map. No tools, no KPIs, no directors attached. | `lib/config.ts` |
+| 2 | **Confirm:** GMTransport category | Same as LiteCheck. | `lib/config.ts` |
+| 3 | **Confirm:** company name | "Your Company", or `NEXT_PUBLIC_COMPANY_NAME`. | `config.company.name` |
+| 4 | **Confirm:** fleet and driver counts | 420 trucks, 460 drivers. Every generated number scales from these. | `config.fleet` |
+| 5 | **Confirm:** hub names, spellings, states | Indiana, Charlotte, Darien, Detroit, Columbus, Cincinnati. "Darien" was placed in Illinois and "Indiana" was given a central-Indiana point. Both are guesses used only to estimate mileage. | `config.hubs` |
+| 6 | **Confirm:** department names | Six defaults from the handoff. | `config.directors` |
+| 7 | **Confirm:** English or Spanish default | English. Copy for navigation and the CEO Brief sits in `lib/i18n/en.ts` so a Spanish file can be added. The toggle itself is not built. | `lib/i18n/en.ts` |
+
+## Definitions
+
+- **"This week" means the trailing 7 days ending yesterday** (Jan 13 to Jan 19). The demo clock is a Wednesday at 6:00 AM. A calendar week would hold two days of data and no Thursday, and the deadhead story is about Thursday. Screens say "last 7 days".
+- **"Next week" for Workforce 105 is the calendar week starting Monday, Jan 25.**
+- **Workforce 105 tile shows the fleet number (104.9%)** with the lowest hub beside it (Columbus 101.0%). Status follows the fleet number.
+- **Cost per mile tile shows month to date ($2.03).** Its change line compares the last two trailing weeks.
+- **On-time for the "premium lane" test uses four weeks**, not one, so a single late load does not flip a lane.
+- **Status thresholds** (watch and off-target bands) are my choice. Targets came from the call. Bands are in `config.kpis`.
+- **On-time target of 97%** is invented. The call gave no number.
+
+## Storyline shaping
+
+- The generator scales empty miles per hub and week so the KPI functions return the storyline numbers (fleet 5.4%, Detroit 8.1%). Tests assert this through the tools, not by reading constants.
+- **Cost per mile and Detroit's empty miles.** The handoff says Detroit's empty miles are the second driver of cost-per-mile drift. Strictly, empty miles add cost and miles together, so they do not raise cost per *total* mile. The answer lists Detroit second, states the dollars (about $9,000 for the week), and says this plainly. I kept the handoff's ranking and did not invent a mechanism to make the math agree.
+- "Other" cost is the balancing line that lands each month on $2.03 and $1.99.
+- **Repricing value comes out at about $2.65 million a year** across six lanes. It is computed, not chosen: gap to market times loaded miles times 52. On roughly $95M of simulated revenue that is under 3%, well inside the 10 to 15% goal from the call. **Read it as an illustration. It is a product of invented rates.**
+- The diesel series, payroll totals, and FMCSA snapshot are invented values. The FMCSA tool output says it is not the carrier's public record.
+- Lane mileage is straight-line distance between approximate hub points times 1.18. Cross-border mileage uses two unnamed reference points. No border city is named.
+
+## Tool layer
+
+- **Added tools:** `mcleod.getCustomerScheduleChanges` (the evidence for why Detroit lanes came back empty) and `onprem_sql.getCostLedger` (cost by category and day). The handoff allows added tools. Both describe a kind of data, not a vendor endpoint. Whether McLeod exposes schedule changes, or where cost by category really lives, is a discovery question.
+- **Extended the handoff types.** `ToolDefinition` gained `deniedReason` and `summarize`. `ToolContext` gained `traceId`, `instant`, `seeded`, `approval`. `ToolResult` gained `approvalId`. Nothing was removed.
+- **Degraded calls still return data.** `tmt.getTireHistory` returns status `degraded`, the reason, and the 90 days it has.
+- **`ADAPTER=live` throws** `NotImplementedError` naming the tool, and the app shows a full-page error. The handoff asked for "fails loudly".
+- **The registry runs in the browser.** There is no backend, so `ADAPTER` and `DEMO_NOW` are passed to the client at build time through `next.config.ts`. A real build must move the registry server-side before any credential exists. See the README.
+- **`samsara.getVehicleLocations` accepts an `at` time** so the fuel-card check can ask where a truck was. Only the one storyline truck has a real past position. For any other unit it returns the current position. This is a prototype shortcut.
+- **Dashboards write audit events too.** Loading a page calls tools as "AI CEO" or "Operations Director". The audit log has a "this session only" filter.
+
+## Agents and the brief
+
+- **The overnight run is real code, not fixtures.** Exceptions, approvals, missing-data requests, and the brief are produced by plans calling the registry with a past timestamp and no wait. The recorded latency is still simulated.
+- **Six exceptions, not five.** The five storyline threads plus the drafted eManifest, which ties the cross-border approval to something visible.
+- **Asking to file an eManifest twice does not create two approvals.** The second answer points at the existing one.
+- **Intents 2 through 5 call more tools than the handoff lists** (for example the schedule-change tool and the cost ledger). They call every tool the handoff names.
+- **The live-LLM mode (section 9.3) is not built.** It is a stretch item and off by default.
+
+## Roles
+
+- **VP Operations sees:** Operations Brief, Operations director, System Map, Approvals (Operations only), Ask. **Hidden:** the Directors org view, other directors' pages, and the audit log, since the log shows other directors' activity. Direct links show a calm "not available for your role" card.
+- **The VP brief hides the rate index tile** and the pricing and finance sentences.
+- Role switching is a dropdown with no login. It demonstrates permissions. It is not access control.
+
+## Interface
+
+- **shadcn/ui is not installed through its CLI.** The sandbox could not reach its registry. Components are hand-written in the same style on Radix Dialog, Tailwind v4, and lucide icons. Swapping in generated shadcn components later is straightforward.
+- **System font stack, Inter first if installed.** No font download at build time.
+- **Tailwind v4** (what `create-next-app@15` ships).
+- **No image files at all.** Systems render as text chips with a neutral icon by category. A test fails if any image asset is added.
+- **System Map:** PC Miler and Xpert Fuel sit indented under McLeod with a "Via McLeod" badge and no line of their own. The January toggle removes "Upgrade in January" from McLeod and TMT and outlines what is expected to change. Copy says "expected". Nobody has seen the upgraded systems.
+- **Charts:** hub bars use blue when on target and amber or red when over, with the value printed on each bar. The deadhead trend axis starts at 4% and says so. On-time bars start at 90% and say so.
+- **Fleet snapshot shows 80 rows at a time.** Search by unit number finds any truck.
+- **Guided demo step 7 switches the role for you** and step 8 switches it back.
+- **Dark theme** is a toggle in the top bar. It is not remembered across reloads.
+
+## Gate and deployment
+
+- **With no `DEMO_PASSCODE`:** local development is open. A production build shows a "no passcode set" notice instead of the app. I chose closed-by-default over the risk of a public deploy with no gate.
+- The gate cookie holds a short hash of the passcode, not the passcode. It is a courtesy gate, as the handoff says.
+- **Not deployed.** This was built in a sandbox with no Vercel access. `main` is ready to import into Vercel.
+- **No Git remote.** The repo is local to the build session until it is pushed somewhere.
+
+## Not built
+
+- EN / ES toggle (stretch). The dictionary structure is in place.
+- Live-LLM mode (stretch).
+- Executing an approved write. By design.
+- A map view. The handoff asked for a table.

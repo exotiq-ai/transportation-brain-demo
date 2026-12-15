@@ -32,7 +32,7 @@ function Box({ data }: NodeProps<Node<NodeData>>) {
       <Handle type="target" position={Position.Left} className="!h-1 !w-1 !border-0 !bg-line-strong" />
       <div className="flex items-center gap-1.5">
         <Icon aria-hidden className={cn("h-3.5 w-3.5 shrink-0", layer || data.kind === "brain" ? "text-accent" : "text-muted")} />
-        <span className="truncate text-[12px] font-semibold text-ink">{data.title}</span>
+        <span className={cn("text-[12px] font-semibold text-ink", data.kind === "system" ? "shrink-0" : "truncate")}>{data.title}</span>
         {data.kind === "system" && <span className="ml-auto truncate pl-1 text-[10px] text-muted">{data.category}</span>}
       </div>
       {data.kind === "system" && <div className="mt-1 flex gap-1">{data.badges?.map((b) => <ConnBadge key={b} kind={b} />)}</div>}
