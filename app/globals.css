@@ -733,3 +733,9 @@ label:has(select:focus-visible) {
     }
   }
 }
+
+@media (max-width: 359px) {
+  .tracking-map:not([data-lens="dispatch"]) .map-tools [aria-label^="Zoom"] {
+    display: none;
+  }
+}

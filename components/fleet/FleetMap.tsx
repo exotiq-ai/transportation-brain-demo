@@ -303,6 +303,15 @@ export function FleetMap({
       let hit: Hit | undefined,
         dist = e.pointerType === "touch" ? 21 : 12;
       for (const item of hits) {
+        const box = item.box;
+        if (
+          box &&
+          e.offsetX >= box.left &&
+          e.offsetX <= box.left + box.width &&
+          e.offsetY >= box.top &&
+          e.offsetY <= box.top + box.height
+        )
+          return item;
         const d = Math.hypot(item.x - e.offsetX, item.y - e.offsetY);
         if (d <= dist) {
           hit = item;
@@ -416,6 +425,7 @@ export function FleetMap({
   return (
     <div
       data-testid="fleet-map"
+      data-lens={lens}
       className={cn(
         "relative isolate h-full overflow-hidden bg-[#142335] text-white",
         compact ? "overview-map" : "tracking-map",

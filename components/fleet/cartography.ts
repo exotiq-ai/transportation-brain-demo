@@ -3,7 +3,28 @@ import { basePoints, cities, project, interpolate, trackFor, type Point, type Tr
 import { position, signal, type FleetUnit, type Reading } from "@/lib/kpi/fleet";
 
 export type Camera = { x: number; y: number; scale: number };
-export type Hit = { x: number; y: number; unit?: FleetUnit; hub?: string };
+type LabelBox = { left: number; top: number; width: number; height: number };
+export type Hit = { x: number; y: number; unit?: FleetUnit; hub?: string; box?: LabelBox };
+
+// Reserve space for values in geographic order. Adjacent midwestern hubs
+// can be less than a line of text apart at the regional zoom level.
+function metricLabel(x: number, y: number, width: number, w: number, h: number, west: boolean, used: LabelBox[]) {
+  const height = 34;
+  const leftSide = x > w - width - 12 || (west && x > width + 9);
+  const left = Math.max(3, Math.min(w - width - 3, leftSide ? x - width - 11 : x + 11));
+  const first = left < 153 ? 55 : 4;
+  const last = Math.max(first, h - 70 - height);
+  let top = Math.min(last, Math.max(first, y - height / 2));
+  for (const other of used) {
+    if (left + width + 3 < other.left || left > other.left + other.width + 3) continue;
+    if (top < other.top + other.height + 4 && top + height + 4 > other.top) {
+      top = other.top + other.height + 4;
+    }
+  }
+  const box = { left, top, width, height };
+  used.push(box);
+  return box;
+}
 export type Layers = { routes: boolean; units: boolean; hubs: boolean; labels: boolean; roads: boolean };
 export const initialLayers: Layers = { routes: true, units: true, hubs: true, labels: true, roads: true };
 export const colors: Record<string, string> = {
@@ -273,9 +294,11 @@ export function drawTraffic(
       c.globalAlpha = 1;
     }
   }
-  if (layers.hubs)
-    config.hubs.forEach((hub, i) => {
-      const [x, y] = screenPos(basePoints.get(hub.id)!);
+  if (layers.hubs) {
+    const used: LabelBox[] = [];
+    const hubs = config.hubs.map((hub) => ({ hub, point: screenPos(basePoints.get(hub.id)!) }));
+    if (readings.size) hubs.sort((a, b) => a.point[1] - b.point[1]);
+    hubs.forEach(({ hub, point: [x, y] }, i) => {
       if (x < -50 || x > w + 50 || y < -5 || y > h + 5) return;
       const count = units.filter((u) => u.hubId === hub.id).length;
       const showName = cam.scale > 0.022 || ["darien", "detroit", "charlotte", "cincinnati"].includes(hub.id);
@@ -283,7 +306,7 @@ export function drawTraffic(
       const text = hub.name;
       const tint = reading?.color ?? "#5a9dff";
       const left = ["darien", "cincinnati", "indiana"].includes(hub.id);
-      const textWidth = Math.max(text.length * 7.1 + 10, reading ? 65 : 0);
+      const textWidth = Math.max(text.length * 7.1 + 10, reading ? 60 : 0);
       const tx = (left && x > textWidth + 12) || x > w - textWidth - 12 ? x - textWidth - 11 : x + 11;
       if (reading) {
         const r = 9 + reading.weight * 8;
@@ -302,17 +325,30 @@ export function drawTraffic(
       circle(c, x, y, 9, "#337dff85");
       circle(c, x, y, 6.2, "#f2f7ff");
       circle(c, x, y, 3.9, reading?.color ?? "#2169ff");
-      if (showName) {
+      if (showName || reading) {
+        const box = reading
+          ? metricLabel(x, y, textWidth, w, h, left, used)
+          : { left: tx, top: y - 10, width: textWidth, height: 20 };
+        const mid = box.top + box.height / 2;
+        if (reading && Math.abs(y - mid) > 10) {
+          c.strokeStyle = tint + "bb";
+          c.lineWidth = 1.2;
+          c.beginPath();
+          c.moveTo(x, y);
+          c.lineTo(box.left > x ? box.left : box.left + box.width, mid);
+          c.stroke();
+        }
         c.beginPath();
-        c.roundRect(tx, y - 10, textWidth, reading ? 39 : 20, 5);
-        c.fillStyle = "#0b1829d9";
+        c.roundRect(box.left, box.top, box.width, box.height, 5);
+        c.fillStyle = "#0b1829ed";
         c.fill();
-        label(c, text, tx + 5, y + 0.35, count ? "#fff" : "#98a8ba", 11.5, 650);
-        if (reading) label(c, reading.value, tx + 5, y + 17, tint, 13, 700);
-        hits.push({ x: tx + textWidth / 2, y, hub: hub.id });
+        label(c, text, box.left + 5, box.top + 10, count ? "#fff" : "#98a8ba", 11.5, 650);
+        if (reading) label(c, reading.value, box.left + 5, box.top + 25, tint, 13, 700);
+        hits.push({ x: box.left + textWidth / 2, y: mid, hub: hub.id, box });
       }
       hits.push({ x, y, hub: hub.id });
     });
+  }
   if (selected) {
     const { point, angle } = position(selected, minutes);
     const [x, y] = screenPos(point);
