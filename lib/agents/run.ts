@@ -1,5 +1,6 @@
 // Runs a scripted plan: real registry calls, collected into one explainable trace.
 import { sessionNow } from "@/lib/clock";
+import { useSession } from "@/lib/store/session";
 import { useAuditStore } from "@/lib/store/audit";
 import { callTool, registryRng } from "@/lib/tools/registry";
 import type { Role, ToolContext, ToolResult } from "@/lib/tools/types";
@@ -34,6 +35,7 @@ export interface RunOptions {
 }
 
 export async function runPlan(o: RunOptions): Promise<{ trace: Trace; result: PlanResult }> {
+  const epoch = useSession.getState().epoch;
   const id = `trace_${String(++traceSeq).padStart(4, "0")}`;
   const calls: ToolResult<unknown>[] = [];
   const startedAt = o.now ?? sessionNow();
@@ -42,7 +44,7 @@ export async function runPlan(o: RunOptions): Promise<{ trace: Trace; result: Pl
     call: async <O,>(toolId: string, input: unknown, opts?: { actor?: string; approval?: ToolContext["approval"] }) => {
       o.onCallStart?.(toolId);
       const r = await callTool<unknown, O>(toolId, input, {
-        role: o.role, actor: opts?.actor ?? o.actor, now: o.now ?? sessionNow(), rng: registryRng, traceId: id,
+        epoch, role: o.role, actor: opts?.actor ?? o.actor, now: o.now ?? sessionNow(), rng: registryRng, traceId: id,
         instant: o.instant, seeded: o.seeded, approval: opts?.approval,
       });
       calls.push(r as ToolResult<unknown>);
@@ -55,6 +57,7 @@ export async function runPlan(o: RunOptions): Promise<{ trace: Trace; result: Pl
     id, trigger: o.trigger, role: o.role, actor: o.actor, at: startedAt.toISOString(), calls,
     reasoning: result.reasoning, answer: result.answer, table: result.table, links: result.links, denied: result.denied,
   };
+  if (epoch !== useSession.getState().epoch) return { trace, result };
   const audit = useAuditStore.getState();
   audit.putTrace(trace);
   audit.add({

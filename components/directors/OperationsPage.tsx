@@ -1,15 +1,18 @@
 "use client";
-import { ArrowDownUp, Bot, Search } from "lucide-react";
+import { ArrowDownUp, ArrowUpRight, Bot, ChevronRight, MapPinned, Search } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, ComposedChart, Line, Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AgentPanel, useLastRun } from "@/components/directors/AgentPanel";
+import { CapacityPlanner } from "@/components/directors/CapacityPlanner";
+import { DieselPanel, LateLoads, ReturnPlan, UnitLink } from "@/components/directors/DispatchPanels";
 import { Page } from "@/components/layout/AppShell";
-import { StatusBadge, statusColorVar } from "@/components/shared/bits";
+import { Sparkline, StatusBadge, statusColorVar } from "@/components/shared/bits";
 import { ExceptionRow } from "@/components/shared/ExceptionRow";
-import { Card, SectionTitle, SegTabs, Sheet, Skeleton, Tag } from "@/components/ui";
+import { Button, Card, SectionTitle, Sheet, Skeleton, Tag } from "@/components/ui";
 import { config, directorBySlug, type AgentConfig } from "@/lib/config";
-import { num, pct, usd } from "@/lib/format";
+import { cents, num, pct, usd, usdRound } from "@/lib/format";
 import { emptyMileCost, kpiStatus } from "@/lib/kpi";
 import { COST_CATEGORIES, COST_LABELS, type LaneView } from "@/lib/kpi/derive";
 import { loadDashboard, loadFleet, loadLaneDetail, loadOnTimeByTier, type Dashboard } from "@/lib/selectors";
@@ -17,7 +20,9 @@ import { useApprovalsStore } from "@/lib/store/approvals";
 import { useSession } from "@/lib/store/session";
 import { formatDateTime, formatTime } from "@/lib/time";
 import { useData } from "@/lib/useData";
+import { loadHubTrends } from "@/lib/dispatch";
 import { cn } from "@/lib/utils";
+import styles from "./Dispatch.module.css";
 
 const k = config.kpis;
 const axis = { fontSize: 11, fill: "var(--muted)" };
@@ -26,124 +31,103 @@ const th = "px-3 py-2 text-left text-xs font-medium whitespace-nowrap text-muted
 const td = "px-3 py-1.5 whitespace-nowrap";
 
 function DeadheadTab({ d }: { d: Dashboard }) {
-  const hubs = d.deadhead.hubs.map((h) => ({ ...h, status: kpiStatus("deadhead", h.deadhead) }));
+  const [open, setOpen] = useState<LaneView | null>(null);
+  const [focus, setFocus] = useState("");
+  const hubs = [...d.deadhead.hubs].sort((a, b) => b.deadhead - a.deadhead);
+  const active = hubs.find((h) => h.hubId === focus);
+  const lanes = active ? d.lanes.filter((l) => l.originHubId === active.hubId).sort((a, b) => b.emptyMiles - a.emptyMiles) : d.deadhead.worstLanes;
+  const { data: trends } = useData("ops-hub-trends", loadHubTrends);
+  const comparison = active ?? hubs[0];
+  const series = d.deadhead.series.map((point) => ({
+    ...point, hubDeadhead: trends?.[comparison.hubId]?.find((week) => week.week === point.week)?.deadhead,
+  }));
+  const upper = Math.max(k.deadhead.industry, hubs[0].deadhead);
   return (
-    <div className="grid gap-5 xl:grid-cols-2">
-      <div>
-        <div className="mb-1 flex items-baseline gap-2"><span data-testid="ops-deadhead-value" className="text-3xl font-semibold text-ink">{pct(d.deadhead.fleet)}</span><span className="text-sm text-ink-2">fleet deadhead, last 7 days · target {pct(k.deadhead.target)}</span></div>
-        <h3 className="mb-2 text-xs font-medium text-muted">12-week trend, fleet deadhead %. The axis starts at 4%.</h3>
-        <div className="h-60">
-          <ResponsiveContainer>
-            <LineChart data={d.deadhead.series} margin={{ top: 8, right: 96, bottom: 0, left: -18 }}>
-              <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={{ stroke: "var(--line)" }} interval={1} />
-              <YAxis domain={[4, 10.5]} ticks={[4, 5, 6, 7, 8, 9, 10]} tick={axis} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
-              <Tooltip {...tip} formatter={(v) => [pct(Number(v)), "Deadhead"]} labelFormatter={(l) => `Week ending ${l}`} />
-              <ReferenceLine y={k.deadhead.target} stroke="var(--ink-2)" strokeDasharray="4 4" label={{ value: `Target ${pct(k.deadhead.target)}`, position: "right", fontSize: 11, fill: "var(--ink-2)" }} />
-              <ReferenceLine y={k.deadhead.industry} stroke="var(--muted)" strokeDasharray="2 4" label={{ value: "Industry ~10%", position: "right", fontSize: 11, fill: "var(--muted)" }} />
-              <Line type="monotone" dataKey="deadhead" stroke="var(--s1)" strokeWidth={2} dot={{ r: 3, fill: "var(--s1)", stroke: "var(--panel)", strokeWidth: 2 }} activeDot={{ r: 5 }} isAnimationActive={false} />
-            </LineChart>
-          </ResponsiveContainer>
+    <div className="space-y-5">
+      <ReturnPlan hub={hubs[0]} lanes={d.lanes} onOpen={setOpen} />
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="min-w-0">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h3 className="text-sm font-semibold">Deadhead trend</h3>
+            <span className="text-xs text-muted">Trailing 12 weeks</span>
+          </div>
+          <div className="h-[208px]">
+            <ResponsiveContainer>
+              <ComposedChart data={series} margin={{ top: 10, right: 12, bottom: 0, left: -22 }}>
+                <defs>
+                  <linearGradient id="fleet-empty-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--s1)" stopOpacity={0.26} />
+                    <stop offset="100%" stopColor="var(--s1)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="var(--grid)" vertical={false} />
+                <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={{ stroke: "var(--line)" }} interval="preserveStartEnd" minTickGap={14} />
+                <YAxis domain={[4, 10.5]} ticks={[4, 5, 6, 8, 10]} tick={axis} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
+                <Tooltip {...tip} formatter={(v, n) => [pct(Number(v)), n]} labelFormatter={(l) => `Week ending ${l}`} />
+                <ReferenceLine y={k.deadhead.target} stroke="var(--good)" strokeDasharray="4 4" />
+                <ReferenceLine y={k.deadhead.industry} stroke="var(--muted)" strokeDasharray="2 4" />
+                <Area type="monotone" dataKey="deadhead" name="Fleet" stroke="var(--s1)" strokeWidth={2.5}
+                  fill="url(#fleet-empty-fill)" dot={{ r: 3, fill: "var(--s1)", stroke: "var(--panel)", strokeWidth: 1.5 }} activeDot={{ r: 5 }} animationDuration={550} />
+                <Line type="monotone" dataKey="hubDeadhead" name={comparison.hub}
+                  stroke="var(--s2)" strokeWidth={2} dot={{ r: 2.5, fill: "var(--s2)", stroke: "var(--panel)", strokeWidth: 1 }} activeDot={{ r: 5 }} animationDuration={450} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 pl-3 text-[11px] text-muted">
+            <span className="inline-flex items-center gap-1"><span className="size-1.5 rounded-full bg-[var(--s1)]" />Fleet</span>
+            <span className="inline-flex items-center gap-1"><span className="size-1.5 rounded-full bg-[var(--s2)]" />{comparison.hub}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t border-dashed border-good" />Target {pct(k.deadhead.target)}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t border-dotted border-muted" />Industry ~{pct(k.deadhead.industry, 0)}</span>
+          </div>
+        </div>
+        <div className="min-w-0">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h3 className="text-sm font-semibold">Empty miles by hub</h3>
+            <span className="text-xs text-muted">{d.weekLabel}</span>
+          </div>
+          {hubs.map((h, index) => {
+            const status = kpiStatus("deadhead", h.deadhead);
+            return (
+              <button key={h.hubId} type="button" onClick={() => setFocus(focus === h.hubId ? "" : h.hubId)}
+                aria-pressed={focus === h.hubId}
+                className={cn("grid w-full grid-cols-[65px_1fr_44px_72px_12px] items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-panel-2", focus === h.hubId && "bg-accent-soft")}>
+                <span className="font-medium">{h.hub}</span>
+                <span className="relative h-2 rounded bg-line/60">
+                  <span className={cn(styles.bar, "absolute inset-y-0 left-0 rounded")} style={{ animationDelay: `${index * 45}ms`, width: `${100 * h.deadhead / upper}%`, background: status === "on_target" ? "var(--s1)" : statusColorVar(status) }} />
+                  <span className="absolute -inset-y-1 w-px bg-ink-2" style={{ left: `${100 * k.deadhead.target / upper}%` }} />
+                </span>
+                <span className="text-right font-semibold">{pct(h.deadhead)}</span>
+                <span className="text-right text-muted">{num(h.emptyMiles)} mi</span>
+                <ChevronRight className={cn("size-3.5 text-muted motion-safe:transition-transform", focus === h.hubId && "rotate-90")} />
+              </button>
+            );
+          })}
+          <p className="mt-2 px-2 text-[11px] text-muted">Marker at {pct(k.deadhead.target)} · Select a hub to compare trends and filter lanes.</p>
         </div>
       </div>
       <div>
-        <h3 className="mt-1 mb-2 text-xs font-medium text-muted">By hub, last 7 days. The dashed line is the {pct(k.deadhead.target)} target.</h3>
-        <div className="h-[274px]">
-          <ResponsiveContainer>
-            <BarChart data={hubs} margin={{ top: 18, right: 8, bottom: 0, left: -18 }}>
-              <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="hub" tick={axis} tickLine={false} axisLine={{ stroke: "var(--line)" }} />
-              <YAxis tick={axis} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
-              <Tooltip {...tip} cursor={{ fill: "var(--panel-2)" }} formatter={(v, _n, p) => [`${pct(Number(v))} · ${num((p.payload as { emptyMiles: number }).emptyMiles)} empty miles`, "Deadhead"]} />
-              <ReferenceLine y={k.deadhead.target} stroke="var(--ink-2)" strokeDasharray="4 4" />
-              <Bar dataKey="deadhead" radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false}>
-                {hubs.map((h) => <Cell key={h.hubId} fill={h.status === "on_target" ? "var(--s1)" : statusColorVar(h.status)} />)}
-                <LabelList dataKey="deadhead" position="top" formatter={(v) => pct(Number(v))} style={{ fontSize: 11, fill: "var(--ink)", fontWeight: 600 }} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-semibold">{active ? `${active.hub} lanes` : "Top 10 lanes by empty miles"}</h3>
+          {active && <Button size="sm" variant="ghost" onClick={() => setFocus("")}>Show fleet</Button>}
         </div>
-        <p className="text-[11px] text-muted">Blue bars are at or under target. Amber and red bars are over it.</p>
-      </div>
-      <div className="xl:col-span-2">
-        <h3 className="mb-2 text-xs font-medium text-muted">Ten worst lanes by empty miles, last 7 days</h3>
         <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full text-[13px]">
-            <thead className="bg-panel-2"><tr><th className={th}>Lane</th><th className={cn(th, "text-right")}>Loads</th><th className={cn(th, "text-right")}>Empty miles</th><th className={cn(th, "text-right")}>Deadhead</th><th className={cn(th, "text-right")}>Cost at ${k.costPerMile.baseline.toFixed(2)}</th><th className={th}>Against {pct(k.deadhead.target)} target</th></tr></thead>
-            <tbody>{d.deadhead.worstLanes.map((l) => (
-              <tr key={l.laneId} className="border-t border-line"><td className={cn(td, "font-medium text-ink")}>{l.lane}</td><td className={cn(td, "text-right")}>{l.loads}</td><td className={cn(td, "text-right")}>{num(l.emptyMiles)}</td><td className={cn(td, "text-right")}>{pct(l.deadhead)}</td><td className={cn(td, "text-right")}>{usd(emptyMileCost(l.emptyMiles))}</td><td className={td}><StatusBadge status={kpiStatus("deadhead", l.deadhead)} /></td></tr>
+            <thead className="bg-panel-2"><tr>
+              <th className={th}>Lane</th><th className={cn(th, "text-right")}>Loads</th><th className={cn(th, "text-right")}>Empty miles</th><th className={cn(th, "text-right")}>Deadhead</th>
+              <th className={cn(th, "text-right")}>Cost at ${k.costPerMile.baseline.toFixed(2)}</th><th className={th}>vs. {pct(k.deadhead.target)} target</th>
+            </tr></thead>
+            <tbody>{lanes.map((l) => (
+              <tr key={l.laneId} className="cursor-pointer border-t border-line hover:bg-panel-2" onClick={() => setOpen(l)}>
+                <td className={cn(td, "font-medium text-ink")}><button type="button" className="inline-flex items-center gap-1 hover:text-accent">{l.lane}<ArrowUpRight size={12} className="text-muted" /></button></td>
+                <td className={cn(td, "text-right")}>{l.loads}</td><td className={cn(td, "text-right")}>{num(l.emptyMiles)}</td>
+                <td className={cn(td, "text-right")}>{pct(l.deadhead)}</td><td className={cn(td, "text-right")}>{usd(emptyMileCost(l.emptyMiles))}</td>
+                <td className={td}><StatusBadge status={kpiStatus("deadhead", l.deadhead)} /></td>
+              </tr>
             ))}</tbody>
           </table>
         </div>
       </div>
-    </div>
-  );
-}
-
-function WorkforceTab({ d }: { d: Dashboard }) {
-  const pts = d.workforce.points;
-  const short = pts.filter((p) => p.status !== "on_target").sort((a, b) => a.pct - b.pct)[0];
-  const next = pts.filter((p) => p.weekOffset === 1);
-  return (
-    <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]">
-      <div>
-        <h3 className="mb-2 text-xs font-medium text-muted">Capacity as a percent of contracted demand, next four weeks. Target {k.workforce105.target}%.</h3>
-        <div className="overflow-x-auto rounded-lg border border-line">
-          <table data-testid="workforce-grid" className="w-full text-[13px]">
-            <thead className="bg-panel-2"><tr><th className={th}>Hub</th>{d.workforce.weeks.map((w) => <th key={w.offset} className={cn(th, "text-right")}>{w.label}</th>)}</tr></thead>
-            <tbody>
-              {config.hubs.map((h) => (
-                <tr key={h.id} className="border-t border-line">
-                  <td className={cn(td, "font-medium text-ink")}>{h.name}</td>
-                  {d.workforce.weeks.map((w) => {
-                    const p = pts.find((x) => x.hubId === h.id && x.weekOffset === w.offset)!;
-                    return (
-                      <td key={w.offset} className={cn(td, "text-right", p.status !== "on_target" && "bg-bad-soft")}>
-                        <div className="flex items-center justify-end gap-2"><span className="text-[11px] text-muted">{p.capacityLoads} / {p.demandLoads}</span><span className="w-14 font-semibold text-ink">{pct(p.pct)}</span>{p.status !== "on_target" ? <StatusBadge status={p.status} label="Short" /> : <span className="w-[52px]" />}</div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-1.5 text-[11px] text-muted">Each cell: capacity in loads / contracted loads, then the percent. Fleet next week: {pct(d.workforce.fleetNext)}.</p>
-        <h3 className="mt-5 mb-2 text-xs font-medium text-muted">Next week by hub, in loads</h3>
-        <div className="h-52">
-          <ResponsiveContainer>
-            <BarChart data={next} margin={{ top: 4, right: 8, bottom: 0, left: -14 }} barGap={2}>
-              <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="hub" tick={axis} tickLine={false} axisLine={{ stroke: "var(--line)" }} />
-              <YAxis tick={axis} tickLine={false} axisLine={false} />
-              <Tooltip {...tip} cursor={{ fill: "var(--panel-2)" }} />
-              <Legend itemSorter={null} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "var(--ink-2)" }} formatter={(v) => <span style={{ color: "var(--ink-2)" }}>{v}</span>} />
-              <Bar name="Driver capacity" dataKey="capacityLoads" fill="var(--s1)" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
-              <Bar name="Contracted demand" dataKey="demandLoads" fill="var(--s2)" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-      <div>
-        {short ? (
-          <div data-testid="workforce-gap" className="rounded-xl border border-bad/30 bg-bad-soft/50 p-4">
-            <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-ink">{short.hub}, {d.workforce.weeks.find((w) => w.offset === short.weekOffset)?.label.toLowerCase()}</h3><StatusBadge status={short.status} label={`${pct(short.pct)} of demand`} /></div>
-            <p className="mt-1 text-[13px] text-ink-2">{short.gapLoads} loads short of {k.workforce105.target}%. What is behind the gap:</p>
-            <ul className="mt-3 space-y-2 text-[13px]">
-              {[
-                { n: short.timeOff, label: "drivers on time off", loads: short.timeOff * short.loadsPerDriver },
-                { n: short.trucksInShop, label: "trucks in the shop", loads: short.trucksInShop * short.loadsPerDriver },
-                { n: short.hosLimited, label: "drivers limited by hours of service", loads: short.hosLimited * 0.5 * short.loadsPerDriver },
-              ].map((r) => (
-                <li key={r.label} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-panel px-3 py-2">
-                  <span><span className="mr-1.5 text-lg font-semibold text-ink">{r.n}</span>{r.label}</span><span className="text-xs text-muted">about {r.loads.toFixed(1)} loads</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 text-xs text-ink-2">{short.rostered} drivers rostered. Each available driver covers about {short.loadsPerDriver} loads a week. No new hires assumed.</p>
-          </div>
-        ) : <Card className="p-4 text-sm text-ink-2">Every hub clears {k.workforce105.target}% for the next four weeks.</Card>}
-      </div>
+      <LaneDrawer lane={open} onClose={() => setOpen(null)} />
     </div>
   );
 }
@@ -153,21 +137,20 @@ function CostTab({ d }: { d: Dashboard }) {
   const data = [{ name: "Month to date", ...mtd.perMile, total: mtd.cpm }, { name: "Last month", ...last.perMile, total: last.cpm }];
   const colors = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"];
   return (
-    <div className="grid gap-5 xl:grid-cols-[1.3fr_1fr]">
+    <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div>
-        <div className="mb-1 flex items-baseline gap-2"><span className="text-3xl font-semibold text-ink">${mtd.cpm.toFixed(2)}</span><span className="text-sm text-ink-2">per mile, month to date ({d.cost.mtdLabel}) · baseline ${k.costPerMile.baseline.toFixed(2)}</span></div>
-        <h3 className="mb-2 text-xs font-medium text-muted">Cost per mile by category, in dollars</h3>
+        <h3 className="mb-2 text-sm font-semibold">Cost per mile · {d.cost.mtdLabel}</h3>
         <div className="h-48">
           <ResponsiveContainer>
-            <BarChart data={data} layout="vertical" margin={{ top: 16, right: 56, bottom: 0, left: 24 }} barCategoryGap={18}>
+            <BarChart data={data} layout="vertical" margin={{ top: 16, right: 56, bottom: 0, left: 0 }} barCategoryGap={18}>
               <CartesianGrid stroke="var(--grid)" horizontal={false} />
               <XAxis type="number" domain={[0, 2.2]} ticks={[0, 0.5, 1, 1.5, 2]} tick={axis} tickLine={false} axisLine={{ stroke: "var(--line)" }} tickFormatter={(v) => `$${Number(v).toFixed(2)}`} />
-              <YAxis type="category" dataKey="name" tick={{ ...axis, fill: "var(--ink-2)" }} tickLine={false} axisLine={false} width={86} />
+              <YAxis type="category" dataKey="name" tick={{ ...axis, fill: "var(--ink-2)" }} tickLine={false} axisLine={false} width={100} />
               <Tooltip {...tip} cursor={{ fill: "var(--panel-2)" }} formatter={(v, n) => [`$${Number(v).toFixed(3)} per mile`, n]} />
               <Legend itemSorter={null} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: "var(--ink-2)" }}>{v}</span>} />
               <ReferenceLine x={k.costPerMile.baseline} stroke="var(--ink)" strokeDasharray="4 4" label={{ value: `Baseline $${k.costPerMile.baseline.toFixed(2)}`, position: "top", fontSize: 11, fill: "var(--ink-2)" }} />
               {COST_CATEGORIES.map((c, i) => (
-                <Bar key={c} name={COST_LABELS[c]} dataKey={c} stackId="a" fill={colors[i]} stroke="var(--panel)" strokeWidth={2} isAnimationActive={false} radius={i === COST_CATEGORIES.length - 1 ? [0, 4, 4, 0] : 0}>
+                <Bar key={c} name={COST_LABELS[c]} dataKey={c} stackId="a" fill={colors[i]} stroke="var(--panel)" strokeWidth={2} animationDuration={500} radius={i === COST_CATEGORIES.length - 1 ? [0, 4, 4, 0] : 0}>
                   {i === COST_CATEGORIES.length - 1 && <LabelList dataKey="total" position="right" formatter={(v) => `$${Number(v).toFixed(2)}`} style={{ fontSize: 12, fill: "var(--ink)", fontWeight: 600 }} />}
                 </Bar>
               ))}
@@ -180,12 +163,13 @@ function CostTab({ d }: { d: Dashboard }) {
           <thead className="bg-panel-2"><tr><th className={th}>Per mile</th><th className={cn(th, "text-right")}>Month to date</th><th className={cn(th, "text-right")}>Last month</th><th className={cn(th, "text-right")}>Change</th></tr></thead>
           <tbody>
             {COST_CATEGORIES.map((c) => { const dv = mtd.perMile[c] - last.perMile[c]; return (
-              <tr key={c} className="border-t border-line"><td className={cn(td, "font-medium text-ink")}>{COST_LABELS[c]}</td><td className={cn(td, "text-right")}>${mtd.perMile[c].toFixed(3)}</td><td className={cn(td, "text-right")}>${last.perMile[c].toFixed(3)}</td><td className={cn(td, "text-right")}>{dv >= 0 ? "+" : "-"}{Math.abs(dv * 100).toFixed(1)}¢</td></tr>); })}
-            <tr className="border-t border-line-strong bg-panel-2 font-semibold text-ink"><td className={td}>Total</td><td className={cn(td, "text-right")}>${mtd.cpm.toFixed(2)}</td><td className={cn(td, "text-right")}>${last.cpm.toFixed(2)}</td><td className={cn(td, "text-right")}>+{((mtd.cpm - last.cpm) * 100).toFixed(1)}¢</td></tr>
+              <tr key={c} className="border-t border-line"><td className={cn(td, "font-medium text-ink")}>{COST_LABELS[c]}</td><td className={cn(td, "text-right")}>${mtd.perMile[c].toFixed(3)}</td><td className={cn(td, "text-right")}>${last.perMile[c].toFixed(3)}</td><td className={cn(td, "text-right")}>{cents(dv)}</td></tr>); })}
+            <tr className="border-t border-line-strong bg-panel-2 font-semibold text-ink"><td className={td}>Total</td><td className={cn(td, "text-right")}>${mtd.cpm.toFixed(2)}</td><td className={cn(td, "text-right")}>${last.cpm.toFixed(2)}</td><td className={cn(td, "text-right")}>{cents(mtd.cpm - last.cpm)}</td></tr>
           </tbody>
         </table>
-        <p className="border-t border-line px-3 py-2 text-[11px] text-muted">{num(mtd.miles)} miles month to date. Last month: {d.cost.lastLabel}.</p>
+        <p className="border-t border-line px-3 py-2 text-[11px] text-muted">{num(mtd.miles)} miles month to date · Prior month {d.cost.lastLabel}.</p>
       </div>
+      <div className="xl:col-span-2"><DieselPanel mtd={mtd} /></div>
     </div>
   );
 }
@@ -194,10 +178,9 @@ function OnTimeTab({ d }: { d: Dashboard }) {
   const { data: tiers } = useData("ontime-tier", loadOnTimeByTier);
   const hubs = d.onTime.hubs.map((h) => ({ ...h, status: kpiStatus("onTime", h.onTime) }));
   return (
-    <div className="grid gap-5 xl:grid-cols-[1.3fr_1fr]">
+    <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div>
-        <div className="mb-1 flex items-baseline gap-2"><span className="text-3xl font-semibold text-ink">{pct(d.onTime.fleet)}</span><span className="text-sm text-ink-2">on time, last 7 days · target {pct(k.onTime.target)}</span></div>
-        <h3 className="mb-2 text-xs font-medium text-muted">By origin hub. The dashed line is the target.</h3>
+        <h3 className="mb-2 text-sm font-semibold">On-time deliveries by hub · {d.weekLabel}</h3>
         <div className="h-60">
           <ResponsiveContainer>
             <BarChart data={hubs} margin={{ top: 18, right: 8, bottom: 0, left: -14 }}>
@@ -206,17 +189,17 @@ function OnTimeTab({ d }: { d: Dashboard }) {
               <YAxis domain={[90, 100]} tick={axis} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} allowDataOverflow />
               <Tooltip {...tip} cursor={{ fill: "var(--panel-2)" }} formatter={(v) => [pct(Number(v)), "On time"]} />
               <ReferenceLine y={k.onTime.target} stroke="var(--ink-2)" strokeDasharray="4 4" />
-              <Bar dataKey="onTime" radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false}>
+              <Bar dataKey="onTime" radius={[4, 4, 0, 0]} maxBarSize={44} animationDuration={500}>
                 {hubs.map((h) => <Cell key={h.hubId} fill={h.status === "on_target" ? "var(--s1)" : statusColorVar(h.status)} />)}
                 <LabelList dataKey="onTime" position="top" formatter={(v) => pct(Number(v))} style={{ fontSize: 11, fill: "var(--ink)", fontWeight: 600 }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <p className="text-[11px] text-muted">The axis starts at 90% so small differences are visible. Blue bars meet the target.</p>
+        <p className="text-[11px] text-muted">Axis starts at 90% · Dashed line marks the {pct(k.onTime.target)} target.</p>
       </div>
       <div>
-        <h3 className="mb-2 text-xs font-medium text-muted">By customer tier, last 7 days</h3>
+        <h3 className="mb-2 text-sm font-semibold">By customer tier</h3>
         <div className="space-y-3">
           {tiers ? tiers.map((t) => (
             <div key={t.tier} className="rounded-xl border border-line p-4">
@@ -227,6 +210,7 @@ function OnTimeTab({ d }: { d: Dashboard }) {
           )) : <><Skeleton className="h-24" /><Skeleton className="h-24" /></>}
         </div>
       </div>
+      <div className="xl:col-span-2"><LateLoads /></div>
     </div>
   );
 }
@@ -245,7 +229,7 @@ const COLS: { key: SortKey; label: string; right?: boolean; fmt: (l: LaneView) =
 
 function LaneDrawer({ lane, onClose }: { lane: LaneView | null; onClose: () => void }) {
   return (
-    <Sheet open={!!lane} onOpenChange={(v) => !v && onClose()} title={lane?.lane ?? ""} description="Lane detail, last 7 days" testId="lane-drawer" width="max-w-lg">
+    <Sheet open={!!lane} onOpenChange={(v) => !v && onClose()} title={lane?.lane ?? ""} description="Lane detail, last 7 days" testId="lane-drawer" width="max-w-3xl">
       {lane && <LaneBody lane={lane} />}
     </Sheet>
   );
@@ -259,14 +243,14 @@ function LaneBody({ lane }: { lane: LaneView }) {
   ];
   return (
     <div className="space-y-4 px-5 py-5">
-      {lane.underpriced && <div className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">Premium service, priced under market. Repricing to market is worth about {usd(Math.round(lane.annualValue / 1000) * 1000)} a year.</div>}
+      {lane.underpriced && <div className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">Premium service, priced under market. Repricing to market is worth about {usdRound(lane.annualValue)} a year.</div>}
       <dl className="grid grid-cols-2 gap-2.5">{stats.map(([l, v, s]) => <div key={l} className="rounded-lg border border-line p-2.5"><dt className="text-[11px] text-muted">{l}</dt><dd className="text-lg font-semibold text-ink">{v}</dd><dd className="text-[11px] text-ink-2">{s}</dd></div>)}</dl>
       <div>
         <h3 className="mb-1.5 text-xs font-medium text-muted">Loads, last 7 days</h3>
         {data ? (
           <div className="max-h-[360px] overflow-auto rounded-lg border border-line">
-            <table className="w-full text-xs"><thead className="sticky top-0 bg-panel-2"><tr><th className={th}>Load</th><th className={th}>Delivered</th><th className={th}>Customer</th><th className={cn(th, "text-right")}>Empty mi</th><th className={th}>On time</th></tr></thead>
-              <tbody>{data.loads.map((l) => <tr key={l.id} className={cn("border-t border-line", l.emptyReturn && "bg-bad-soft/60")}><td className={cn(td, "font-mono")}>{l.id}</td><td className={td}>{formatDateTime(l.deliverAt)}</td><td className={td}>{l.customer}</td><td className={cn(td, "text-right")}>{num(l.emptyMiles)}{l.emptyReturn ? " (returned empty)" : ""}</td><td className={td}>{l.onTime ? "Yes" : "Late"}</td></tr>)}</tbody></table>
+            <table className="w-full text-xs"><thead className="sticky top-0 bg-panel-2"><tr><th className={th}>Load</th><th className={th}>Unit</th><th className={th}>Delivered</th><th className={th}>Customer</th><th className={cn(th, "text-right")}>Empty mi</th><th className={th}>On time</th></tr></thead>
+              <tbody>{data.loads.map((l) => <tr key={l.id} className={cn("border-t border-line", l.emptyReturn && "bg-bad-soft/60")}><td className={cn(td, "font-mono")}>{l.id}</td><td className={td}><UnitLink unit={l.unit} /></td><td className={td}>{formatDateTime(l.deliverAt)}</td><td className={td}>{l.customer}</td><td className={cn(td, "text-right")}>{num(l.emptyMiles)}{l.emptyReturn ? " (returned empty)" : ""}</td><td className={td}>{l.onTime ? "Yes" : "Late"}</td></tr>)}</tbody></table>
           </div>
         ) : <Skeleton className="h-40" />}
       </div>
@@ -280,7 +264,7 @@ function LaneTable({ lanes }: { lanes: LaneView[] }) {
   const [hub, setHub] = useState("");
   const [under, setUnder] = useState(false);
   const [open, setOpen] = useState<LaneView | null>(null);
-  const rows = useMemo(() => lanes.filter((l) => (!q || l.lane.toLowerCase().includes(q.toLowerCase())) && (!hub || l.originHubId === hub) && (!under || l.underpriced))
+  const rows = useMemo(() => lanes.filter((l) => (!q || l.lane.toLowerCase().includes(q.trim().toLowerCase())) && (!hub || l.originHubId === hub) && (!under || l.underpriced))
     .sort((a, b) => (sort.key === "lane" ? a.lane.localeCompare(b.lane) : a[sort.key] - b[sort.key]) * sort.dir), [lanes, q, hub, under, sort]);
   return (
     <>
@@ -300,6 +284,7 @@ function LaneTable({ lanes }: { lanes: LaneView[] }) {
                 </th>))}<th className={th}></th></tr>
             </thead>
             <tbody>
+              {!rows.length && <tr><td colSpan={COLS.length + 1} className="p-4 text-center text-muted">No lanes match. <button className="font-medium text-accent" onClick={() => { setHub(""); setQ(""); setUnder(false); }}>Clear filters</button></td></tr>}
               {rows.map((l) => (
                 <tr key={l.laneId} tabIndex={0} onClick={() => setOpen(l)} onKeyDown={(e) => { if (e.key === "Enter") setOpen(l); }} className="cursor-pointer border-t border-line hover:bg-panel-2">
                   {COLS.map((c) => <td key={c.key} className={cn(td, c.right && "text-right", c.key === "lane" && "font-medium text-ink")}>{c.fmt(l)}</td>)}
@@ -319,11 +304,17 @@ const STATUS_LABEL: Record<string, string> = { loaded: "Loaded", empty: "Running
 function FleetTable({ initialUnit }: { initialUnit: string }) {
   const { data } = useData("fleet", loadFleet);
   const [q, setQ] = useState(initialUnit);
-  const rows = (data ?? []).filter((r) => !q || r.unit.includes(q.trim()));
+  const [status, setStatus] = useState("");
+  const [limit, setLimit] = useState(50);
+  const rows = (data ?? []).filter((r) => (!status || r.status === status) &&
+    [r.unit, r.driver, r.location, r.load?.id, r.load?.customer].some((field) => field?.toLowerCase().includes(q.trim().toLowerCase())));
   return (
     <>
-      <div className="mb-3 flex items-center gap-2">
-        <div className="relative"><Search aria-hidden className="absolute top-2 left-2 h-4 w-4 text-muted" /><input data-testid="fleet-search" aria-label="Search by unit number" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Unit number, e.g. 4417" inputMode="numeric" className="h-8 w-56 rounded-md border border-line-strong bg-panel pr-2 pl-8 text-sm" /></div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="relative"><Search aria-hidden className="absolute top-2 left-2 h-4 w-4 text-muted" /><input data-testid="fleet-search" aria-label="Search by unit number, driver, load or city" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Unit, driver, load or city" className="h-8 w-56 rounded-md border border-line-strong bg-panel pr-2 pl-8 text-sm" /></div>
+        <select aria-label="Unit status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-8 rounded-md border border-line-strong bg-panel px-2 text-sm">
+          <option value="">All statuses</option>{Object.entries(STATUS_LABEL).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
         <span className="ml-auto text-xs text-muted">{data ? `${rows.length} of ${data.length} trucks` : ""}</span>
       </div>
       {data ? (
@@ -332,18 +323,19 @@ function FleetTable({ initialUnit }: { initialUnit: string }) {
             <table data-testid="fleet-table" className="w-full text-[13px]">
               <thead className="sticky top-0 bg-panel-2"><tr>{["Unit", "Driver", "Status", "Last known location", "Current load", "ETA", "Hours left"].map((h, i) => <th key={h} className={cn(th, i === 6 && "text-right")}>{h}</th>)}</tr></thead>
               <tbody>
-                {rows.slice(0, 80).map((r) => (
+                {rows.slice(0, limit).map((r) => (
                   <tr key={r.unit} className="border-t border-line">
-                    <td className={cn(td, "font-mono font-semibold text-ink")}>{r.unit}</td><td className={td}>{r.driver}</td><td className={td}>{STATUS_LABEL[r.status]}</td><td className={td}>{r.location}</td>
+                    <td className={cn(td, "font-mono font-semibold text-ink")}><UnitLink unit={r.unit} /></td><td className={td}>{r.driver}</td><td className={td}>{STATUS_LABEL[r.status]}</td><td className={td}>{r.location}</td>
                     <td className={td}>{r.load ? <><span className="font-mono">{r.load.id}</span> · {r.load.lane}</> : <span className="text-muted">None</span>}</td>
-                    <td className={td}>{r.load ? formatTime(r.load.eta) : ""}</td><td className={cn(td, "text-right")}>{r.hoursRemaining.toFixed(1)}</td>
+                    <td className={td}>{r.load ? formatDateTime(r.load.eta) : ""}</td><td className={cn(td, "text-right")}>{r.hoursRemaining.toFixed(1)}</td>
                   </tr>
                 ))}
-                {!rows.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-muted">No unit matches that number.</td></tr>}
+                {!rows.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-muted">No truck matches the current filters.</td></tr>}
               </tbody>
             </table>
           </div>
-          {rows.length > 80 && <div className="border-t border-line px-3 py-2 text-xs text-muted">Showing 80 of {rows.length}. Search by unit number to narrow.</div>}
+          {rows.length > limit && <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-muted">Showing {limit} of {rows.length}
+            <Button size="sm" onClick={() => setLimit(limit + 50)}>Show more</Button></div>}
         </Card>
       ) : <Skeleton className="h-72" />}
     </>
@@ -362,6 +354,46 @@ function AgentCard({ a, onOpen }: { a: AgentConfig; onOpen: () => void }) {
 }
 
 type TabId = "deadhead" | "workforce" | "cost" | "ontime";
+const tabs = [
+  { id: "deadhead", label: "Deadhead", key: "deadhead" },
+  { id: "workforce", label: "Workforce 105", key: "workforce105" },
+  { id: "cost", label: "Cost per mile", key: "costPerMile" },
+  { id: "ontime", label: "On-time", key: "onTime" },
+] as const;
+
+function MetricTabs({ d, tab, onChange }: { d: Dashboard; tab: TabId; onChange: (tab: TabId) => void }) {
+  return (
+    <div data-demo="ops-kpis" role="tablist" aria-label="KPI" className="grid grid-cols-2 overflow-hidden rounded-t-xl border-b border-line md:grid-cols-4">
+      {tabs.map((t) => {
+        const metric = d.tiles.find((tile) => tile.id === t.key)!;
+        return (
+          <button key={t.id} role="tab" type="button" aria-selected={t.id === tab} aria-controls="ops-panel"
+            data-testid={`tab-${t.id}`} onClick={() => onChange(t.id)} id={`ops-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1}
+            onKeyDown={(e) => {
+              const index = tabs.indexOf(t);
+              const direction = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+              if (!direction && e.key !== "Home" && e.key !== "End") return;
+              e.preventDefault();
+              const next = tabs[e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (index + direction + tabs.length) % tabs.length];
+              document.getElementById(`ops-${next.id}`)?.focus();
+              onChange(next.id);
+            }}
+            className={cn("border-r border-b-2 border-r-line px-3 py-3 text-left transition-colors last:border-r-0 focus-visible:outline-offset-[-3px] xl:px-5",
+              tab === t.id ? "border-b-accent bg-accent-soft/45" : "border-b-transparent hover:bg-panel-2")}>
+            <span className={cn("block text-xs font-semibold", tab === t.id ? "text-accent" : "text-ink-2")}>{t.label}</span>
+            <span className="mt-1 flex items-center justify-between gap-2">
+              <span className="text-xl font-semibold tracking-tight text-ink xl:text-2xl" data-testid={`ops-${t.id}-value`}>{metric.display}</span>
+              <span className="hidden xl:block"><Sparkline values={metric.series} color={statusColorVar(metric.status)} width={72} height={26} /></span>
+            </span>
+            <span className="mt-0.5 block text-[11px] text-muted">{metric.target}<span className="hidden sm:inline"> · {metric.period}</span></span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function OperationsPage() {
   const sp = useSearchParams();
   const router = useRouter();
@@ -376,30 +408,40 @@ export function OperationsPage() {
   const dh = data?.deadhead;
   const worst = dh ? [...dh.hubs].sort((a, b) => b.deadhead - a.deadhead)[0] : undefined;
   const shortHub = data?.workforce.points.filter((p) => p.weekOffset === 1).sort((a, b) => a.pct - b.pct)[0];
+  const selectTab = (next: TabId) => router.replace(`/directors/operations?tab=${next}#kpis`, { scroll: false });
   return (
-    <Page title="Operations Director" sub="What a VP of Operations would live in. Same numbers as the CEO Brief, with more depth.">
-      <Card className="mb-5 p-5" data-testid="ops-summary">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-accent uppercase"><Bot aria-hidden className="h-4 w-4" />Status from the Operations Director agent</div>
-          <div className="flex items-center gap-2"><StatusBadge status={health} label={health === "off_target" ? "Needs attention" : health === "watch" ? "Watch" : "Healthy"} /><span className="text-xs text-muted">{ex.length} open exceptions</span></div>
-        </div>
+    <Page title="Operations Director" sub={`${config.hubs.length} hubs · ${num(config.fleet.trucks)} tractors · ${num(config.fleet.drivers)} drivers`} right={
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/approvals" className="text-xs font-medium text-ink-2 hover:text-accent">{opsPending} pending {opsPending === 1 ? "decision" : "decisions"}</Link>
+        <Link href="/fleet" className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong bg-panel px-3 text-sm font-medium hover:bg-panel-2">
+          <MapPinned size={15} className="text-accent" />Fleet map
+        </Link>
+      </div>}>
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="ops-summary">
+        <StatusBadge status={health} label={`${ex.length} open exceptions`} />
         {data && dh && worst && shortHub ? (
-          <p className="mt-2.5 max-w-4xl text-[15px] leading-relaxed text-ink">
-            Deadhead is {pct(dh.fleet)} against a {pct(k.deadhead.target)} target, and {worst.hub} at {pct(worst.deadhead)} explains the gap. {shortHub.hub} projects to {pct(shortHub.pct)} of demand next week, under the {k.workforce105.target}% target. On-time delivery is {pct(data.onTime.fleet)}. {opsPending} request{opsPending === 1 ? "" : "s"} from my agents {opsPending === 1 ? "is" : "are"} waiting in approvals.
-          </p>
-        ) : <div className="mt-3 space-y-2"><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-9/12" /></div>}
-      </Card>
-
+          <div className="text-[13px] leading-relaxed text-ink-2">
+            <button onClick={() => selectTab("deadhead")} className="font-semibold text-ink hover:text-accent">{worst.hub}</button> ran {pct(worst.deadhead)} empty.
+            {" "}<button onClick={() => selectTab("workforce")} className="font-semibold text-ink hover:text-accent">{shortHub.hub}</button> needs {shortHub.gapLoads} more load slots next week.
+            {" "}<button onClick={() => selectTab("workforce")} className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline">Plan coverage <ChevronRight size={13} /></button>
+          </div>
+        ) : <Skeleton className="h-4 w-1/2" />}
+      </div>
       <section id="kpis" aria-label="KPIs" className="mb-6 scroll-mt-4">
-        <Card data-demo="ops-kpis" className="p-5">
-          <div className="mb-4"><SegTabs label="KPI" value={tab} onChange={(v) => router.replace(`/directors/operations?tab=${v}#kpis`, { scroll: false })}
-            tabs={[{ id: "deadhead", label: "Deadhead" }, { id: "workforce", label: "Workforce 105" }, { id: "cost", label: "Cost per mile" }, { id: "ontime", label: "On-time" }]} /></div>
-          {data ? (tab === "deadhead" ? <DeadheadTab d={data} /> : tab === "workforce" ? <WorkforceTab d={data} /> : tab === "cost" ? <CostTab d={data} /> : <OnTimeTab d={data} />) : <Skeleton className="h-80" />}
+        <Card>
+          {data ? (
+            <>
+              <MetricTabs d={data} tab={tab} onChange={selectTab} />
+              <div key={tab} className={cn(styles.panel, "min-w-0 p-4 xl:p-5")} role="tabpanel" id="ops-panel" aria-labelledby={`ops-${tab}`}>
+                {tab === "deadhead" ? <DeadheadTab d={data} /> : tab === "workforce" ? <CapacityPlanner d={data} /> : tab === "cost" ? <CostTab d={data} /> : <OnTimeTab d={data} />}
+              </div>
+            </>
+          ) : <Skeleton className="h-96" />}
         </Card>
       </section>
 
       <section id="lanes" className="mb-6 scroll-mt-4">
-        <SectionTitle title="Lanes" sub="Last 7 days. Click a column to sort, a row for detail." />
+        <SectionTitle title="Lane performance" sub="Last 7 days · Select a lane to inspect delivered loads." />
         {data ? <LaneTable lanes={data.lanes} /> : <Skeleton className="h-80" />}
       </section>
 
@@ -409,13 +451,13 @@ export function OperationsPage() {
       </section>
 
       <section className="mb-6">
-        <SectionTitle title="Agents" sub="Click an agent to see what it watches and what it found." />
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{director.agents.map((a) => <AgentCard key={a.id} a={a} onOpen={() => setAgent(a.id)} />)}</div>
+        <SectionTitle title="Operations agents" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{director.agents.map((a) => <AgentCard key={a.id} a={a} onOpen={() => setAgent(a.id)} />)}</div>
       </section>
 
       <section id="fleet" className="mb-10 scroll-mt-4">
-        <SectionTitle title="Fleet snapshot" sub={`Where every truck is as of ${formatTime(config.clock.now)}. Search by unit number.`} />
-        <FleetTable initialUnit={sp.get("unit") ?? ""} />
+        <SectionTitle title="Fleet snapshot" sub={`As of ${formatTime(config.clock.now)} Eastern · Select a unit to track it on the map.`} />
+        <FleetTable key={sp.get("unit")} initialUnit={sp.get("unit") ?? ""} />
       </section>
       <AgentPanel agentId={agent} onClose={() => setAgent(null)} />
     </Page>

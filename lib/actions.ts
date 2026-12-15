@@ -4,7 +4,7 @@ import { route } from "@/lib/agents/router";
 import { runPlan } from "@/lib/agents/run";
 import { sessionNow } from "@/lib/clock";
 import { config, systemById } from "@/lib/config";
-import { roleLabel } from "@/lib/permissions";
+import { canSeeDirector, roleLabel } from "@/lib/permissions";
 import { useApprovalsStore } from "@/lib/store/approvals";
 import { useAuditStore } from "@/lib/store/audit";
 import { useSession } from "@/lib/store/session";
@@ -14,6 +14,7 @@ import type { ApprovalStatus } from "@/lib/types";
 export function switchRole(role: Role) {
   const s = useSession.getState();
   if (s.role === role) return;
+  s.openTrace(null);
   s.setRole(role);
   useAuditStore.getState().add({ at: sessionNow().toISOString(), actor: "user", role, action: `Switched role to ${roleLabel(role)}`, result: "ok", session: true });
 }
@@ -22,6 +23,8 @@ export function switchRole(role: Role) {
 export function decideApproval(id: string, status: ApprovalStatus): string {
   const role = useSession.getState().role;
   const at = sessionNow().toISOString();
+  const current = useApprovalsStore.getState().approvals.find(a => a.id === id);
+  if (!current || current.status !== "pending" || !canSeeDirector(role, current.directorSlug)) return "";
   const a = useApprovalsStore.getState().decide(id, status, config.roles[role].label, at);
   if (!a) return "";
   const system = a.system ? systemById(a.system)?.name ?? a.system : "the hub manager";
@@ -33,16 +36,17 @@ export function decideApproval(id: string, status: ApprovalStatus): string {
 }
 
 let msgSeq = 0;
-let busy = false;
-export const isAsking = () => busy;
+let activeEpoch: number | null = null;
+export const isAsking = () => activeEpoch === useSession.getState().epoch;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Ask the Brain: route, run the scripted plan through the registry, stream chips then words. */
 export async function askBrain(question: string): Promise<void> {
   const q = question.trim();
-  if (!q || busy) return;
-  busy = true;
+  if (!q || isAsking()) return;
   const s = useSession.getState();
+  activeEpoch = s.epoch;
+  const expired = () => s.epoch !== useSession.getState().epoch;
   const role = s.role;
   const id = `m${++msgSeq}`;
   s.pushChat({ id: `${id}q`, from: "user", text: q, role });
@@ -52,6 +56,7 @@ export async function askBrain(question: string): Promise<void> {
     const match = route(q);
     if (!match) {
       await wait(350);
+      if (expired()) return;
       useAuditStore.getState().add({ at: sessionNow().toISOString(), actor: "user", role, action: `Asked: ${q}`, result: "no scripted answer", session: true });
       patch(id, { text: FALLBACK_TEXT, status: "done", fallback: true });
       return;
@@ -68,11 +73,12 @@ export async function askBrain(question: string): Promise<void> {
     let text = "";
     patch(id, { status: "streaming", traceId: trace.id });
     for (let i = 0; i < words.length; i++) {
+      if (expired()) return;
       text += words[i];
       if (i % 3 === 2 || i === words.length - 1) { patch(id, { text }); await wait(22); }
     }
     patch(id, { text: result.answer, status: "done" });
   } finally {
-    busy = false;
+    if (!expired()) activeEpoch = null;
   }
 }

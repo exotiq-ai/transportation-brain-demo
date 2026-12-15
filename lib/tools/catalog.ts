@@ -78,12 +78,13 @@ export const catalog = [
       return { asOf: at.toISOString(), vehicles };
     },
   }),
-  def<{ hubId?: string }, { drivers: { driver: string; hub: string; score: number; harshEvents: number; idlePct: number }[] }>({
+  def<{ hubId?: string }, { drivers: { driverId: string; unit?: string; driver: string; hub: string; score: number; harshEvents: number; idlePct: number }[] }>({
     id: "samsara.getDriverSafetyScores", system: "samsara", label: "Read driver safety scores",
     description: "Simulated driver behavior data: safety score, harsh events, and idle percent per driver.",
     access: "read", sensitivity: "normal", allowedRoles: BOTH, requiresApproval: false,
     mock: async (input) => ({
       drivers: getWorld().drivers.filter((d) => !input.hubId || d.hubId === input.hubId).map((d, i) => ({
+        driverId: d.id, unit: getWorld().trucks.find((t) => t.driverId === d.id)?.unit,
         driver: d.name, hub: hubName(d.hubId), score: d.safetyScore, harshEvents: Math.max(0, Math.round((100 - d.safetyScore) / 6)), idlePct: 8 + ((i * 7) % 14),
       })),
     }),
@@ -182,12 +183,12 @@ export const catalog = [
       return { laneId: input.laneId, origin: l ? hubName(l.originHubId) : "", destination: l?.destination ?? "", practicalMiles: l?.practicalMiles ?? 0 };
     },
   }),
-  def<{ hubId?: string }, { fleetPct: number; drivers: { driver: string; hub: string; compliancePct: number }[] }>({
+  def<{ hubId?: string }, { fleetPct: number; drivers: { unit?: string; driver: string; hub: string; compliancePct: number }[] }>({
     id: "xpertfuel.getFuelPlanCompliance", system: "xpertfuel", label: "Read fuel plan compliance",
     description: "Simulated fuel plan data: how often each driver fuels where the plan says to. Synced to the on-prem database by a scheduled process.",
     access: "read", sensitivity: "normal", allowedRoles: BOTH, requiresApproval: false,
     mock: async (input) => {
-      const drivers = getWorld().drivers.filter((d) => !input.hubId || d.hubId === input.hubId).map((d, i) => ({ driver: d.name, hub: hubName(d.hubId), compliancePct: 78 + ((i * 13) % 22) }));
+      const drivers = getWorld().drivers.filter((d) => !input.hubId || d.hubId === input.hubId).map((d, i) => ({ unit: getWorld().trucks.find(t => t.driverId === d.id)?.unit, driver: d.name, hub: hubName(d.hubId), compliancePct: 78 + ((i * 13) % 22) }));
       return { fleetPct: Math.round((drivers.reduce((a, d) => a + d.compliancePct, 0) / Math.max(1, drivers.length)) * 10) / 10, drivers };
     },
   }),
@@ -321,7 +322,7 @@ export const catalog = [
     id: "borderconnect.submitManifest", system: "borderconnect", label: "Submit eManifest",
     description: "Simulated customs filing. Never runs. Every call is queued for a person to approve.",
     access: "write", sensitivity: "restricted", allowedRoles: BOTH, requiresApproval: true,
-    summarize: (i) => ({ title: `File the eManifest for load ${i.loadId}`, change: `Would file a customs eManifest for load ${i.loadId}${i.crossing ? ` at ${i.crossing}` : ""}. A filing cannot be pulled back once it is sent.` }),
+    summarize: (i) => ({ title: `File the eManifest for load ${i.loadId}`, change: `Would file a customs eManifest for load ${i.loadId}${i.crossing ? ` at ${i.crossing}` : ""}. This sensitive action requires a human review.` }),
     mock: async () => ({ submitted: false }),
   }),
   def<{ changes: { laneId: string; lane: string; currentRate: number; proposedRate: number }[] }, { applied: false }>({
@@ -331,6 +332,30 @@ export const catalog = [
     summarize: (i) => ({
       title: `Raise the rate on ${i.changes.length} underpriced lane${i.changes.length === 1 ? "" : "s"}`,
       change: i.changes.map((c) => `${c.lane}: $${c.currentRate.toFixed(2)} to $${c.proposedRate.toFixed(2)} per mile`).join(". ") + ".",
+    }),
+    mock: async () => ({ applied: false }),
+  }),
+  def<{ weekStart: string; recipient: string; sources: { hub: string; loads: number }[]; returnUnits?: string[] }, { applied: false }>({
+    id: "mcleod.proposeCapacityTransfer", system: "mcleod", label: "Propose dispatch capacity plan",
+    description: "Simulated weekly dispatch proposal. Requires human review and never changes a shop release date.",
+    access: "write", sensitivity: "normal", allowedRoles: BOTH, requiresApproval: true,
+    summarize: ({ weekStart, recipient, sources, returnUnits }) => ({
+      title: `Adjust capacity for ${recipient}`,
+      change: [
+        `Week of ${weekStart} · ${recipient}.`,
+        sources.length && `Transfer dispatch slots from ${sources.map((s) => `${s.hub} (${s.loads} loads)`).join(", ")}.`,
+        returnUnits?.length && `Count units ${returnUnits.join(", ")} only if the shop confirms early release.`,
+      ].filter(Boolean).join(" "),
+    }),
+    mock: async () => ({ applied: false }),
+  }),
+  def<{ unit: string; loadId: string; eta: string; note: string }, { applied: false }>({
+    id: "mcleod.requestCheckIn", system: "mcleod", label: "Draft dispatch check-in",
+    description: "Simulated request for dispatch to verify a delivery window. Requires review. Never contacts a driver or customer.",
+    access: "write", sensitivity: "normal", allowedRoles: BOTH, requiresApproval: true,
+    summarize: (i) => ({
+      title: `Verify ETA on ${i.loadId} · unit ${i.unit}`,
+      change: `Dispatch would review the ${i.eta} ETA. ${i.note}`,
     }),
     mock: async () => ({ applied: false }),
   }),

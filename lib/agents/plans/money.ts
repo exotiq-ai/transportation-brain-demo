@@ -33,7 +33,7 @@ export const underpricedPlan: Plan = async (ctx) => {
   const answer = under.length
     ? `**${under.length} lanes** run above ${k.minOnTime}% on time and are priced below ${k.maxRateIndex}% of the market rate. You are delivering premium service at a discount on these.\n` +
       `Repricing all ${under.length} to market is worth about **${usdRound(total)} a year**, with no new equipment and no new hires.\n` +
-      (approval ? `A rate change on the top two is waiting for your approval (${approval.id}).` : "")
+      (approval && ctx.role === "ceo" ? `A rate change is waiting for your approval (${approval.id}).` : "")
     : "No lane currently meets both tests: above 98% on time and below 92% of market.";
   return {
     answer,
@@ -43,7 +43,7 @@ export const underpricedPlan: Plan = async (ctx) => {
       align: ["left", "right", "right", "right", "right", "right"],
       rows: under.map((u) => [u.lane, pct(u.onTime4wk), `$${u.revenuePerMile.toFixed(2)}`, `$${u.marketRate.toFixed(2)}`, u.rateIndex.toFixed(1), usd(Math.round(u.annualValue / 1000) * 1000)]),
     } : undefined,
-    links: [{ label: "Open approvals", href: "/approvals" }, { label: "Open lane table", href: "/directors/operations#lanes" }],
+    links: ctx.role === "ceo" ? [{ label: "Model a rate change", href: "/directors/pricing" }, { label: "Open approvals", href: "/approvals" }] : [{ label: "Open lane table", href: "/directors/operations#lanes" }],
     facts: { count: under.length, total, lanes: under.map((u) => u.lane) },
   };
 };
@@ -110,11 +110,11 @@ export const fuelPlan: Plan = async (ctx) => {
     `- ${flag.gallons[0].toFixed(1)} gallons in ${flag.locations[0]} at ${formatTime(flag.at[0])}, then ${flag.gallons[1].toFixed(1)} gallons in ${flag.locations[1]} at ${formatTime(flag.at[1])}.\n` +
     (truckAt ? `- The truck's own location data puts it in ${truckAt} at the time of the second fill.\n` : "") +
     `- There may be a simple explanation, such as a second truck fueled on the same card. I am flagging it, not drawing a conclusion.` +
-    (approval ? `\nA request to put the card on review is waiting in approvals (${approval.id}).` : "");
+    (approval && ctx.role==="ceo" ? `\nA request to put the card on review is waiting in approvals (${approval.id}).` : "");
   return {
     answer,
     reasoning: "Scanned the week's fuel card purchases for two fills on one card under an hour apart in different places. One pair matched. I then checked where the truck was at the time of the second fill.",
-    links: [{ label: "Open approvals", href: "/approvals" }],
+    links: ctx.role === "ceo" ? [{label:"Review fuel activity", href:"/directors/finance"}] : [{label:"Track unit " + flag.unit, href:"/fleet?unit=" + flag.unit}],
     facts: { flagged: 1, cardId: flag.cardId, unit: flag.unit, minutesApart: flag.minutesApart, locations: flag.locations },
   };
 };

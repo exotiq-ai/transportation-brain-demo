@@ -108,6 +108,7 @@ export const config = {
   // Targets from the recorded call.
   kpis: {
     deadhead: { target: 5.0, industry: 10.0, watch: 6.0 },
+    revenueLift: { min: 10, max: 15 },
     costPerMile: { baseline: 1.98, watch: 2.05 },
     workforce105: { target: 105, watch: 102 },
     rateIndex: { target: 100, watch: 95 },
@@ -222,7 +223,7 @@ export const config = {
       badges: ["Connected"], access: "read", onPrem: true,
       holds: "On-premises database. Target of the Xpert Fuel sync.",
       note: "On-premises.",
-      kpis: ["Cost per mile"], directors: ["finance"],
+      kpis: ["Cost per mile"], directors: ["finance", "pricing"],
     },
     {
       id: "argus", name: "Argus TPS", category: "Requested", categoryConfirmed: true,
@@ -247,6 +248,13 @@ export const config = {
     },
   ] as SystemConfig[],
 
+  // Context from the client's diagram only, no desktop adapters.
+  desktopClients: [
+    { name: "Claude", tools: ["Microsoft 365","Box","Chrome","GoDaddy","ZoomInfo","PLAUD","Spotify"] },
+    { name: "ChatGPT", tools: ["Microsoft 365","Box","ZoomInfo","PLAUD","RingCentral","Spotify"] },
+    { name: "Perplexity", tools: ["Microsoft 365","Box","ZoomInfo"] },
+    { name: "Grok", tools: ["Microsoft 365"] },
+  ],
   // Department list is NOT confirmed by the client. Defaults from the handoff.
   directors: [
     {
@@ -255,15 +263,15 @@ export const config = {
       systems: ["mcleod", "samsara", "pcmiler", "tmt"],
       agents: [
         { id: "deadhead_analyst", name: "Deadhead Analyst", watches: "Empty miles by hub and lane, against the 5.0% target.", cadence: "Every night at 2:00 AM", systems: ["mcleod", "pcmiler"], canWrite: false },
-        { id: "capacity_planner", name: "Capacity Planner", watches: "Driver capacity against contracted demand for the next four weeks.", cadence: "Every night at 2:30 AM", systems: ["mcleod", "tmt"], canWrite: false },
+        { id: "capacity_planner", name: "Capacity Planner", watches: "Driver capacity against contracted demand for the next four weeks.", cadence: "Every night at 2:30 AM", systems: ["mcleod", "tmt"], canWrite: true, writeNote: "Can draft a weekly dispatch plan for approval. Cannot change shop release dates." },
         { id: "dispatch_monitor", name: "Dispatch Monitor", watches: "Loads that will return empty, and where truck X is right now.", cadence: "Every 15 minutes", systems: ["mcleod", "samsara"], canWrite: true, writeNote: "Can draft a load reassignment. A person must approve it." },
         { id: "ontime_tracker", name: "On-Time Tracker", watches: "Deliveries against appointment times, by hub and customer tier.", cadence: "Every hour", systems: ["mcleod", "samsara"], canWrite: false },
       ],
     },
     {
-      slug: "pricing", name: "Pricing and Revenue", state: "preview", visibleTo: ["ceo"],
+      slug: "pricing", name: "Pricing and Revenue", state: "built", visibleTo: ["ceo"],
       kpis: ["Rate index", "Revenue per mile", "Premium lane count"],
-      systems: ["mcleod", "dat", "pcmiler"],
+      systems: ["mcleod", "dat", "pcmiler", "onprem_sql"],
       agents: [
         { id: "lane_profitability", name: "Lane Profitability", watches: "Revenue and cost by lane.", cadence: "Every night", systems: ["mcleod", "pcmiler"], canWrite: false },
         { id: "rate_index_monitor", name: "Rate Index Monitor", watches: "Contract rates against market rates, lane by lane.", cadence: "Every night at 3:00 AM", systems: ["mcleod", "dat"], canWrite: true, writeNote: "Can draft a rate change. A person must approve it." },
@@ -271,7 +279,7 @@ export const config = {
       ],
     },
     {
-      slug: "maintenance", name: "Maintenance and Assets", state: "preview", visibleTo: ["ceo"],
+      slug: "maintenance", name: "Maintenance and Assets", state: "built", visibleTo: ["ceo"],
       kpis: ["Trucks out of service", "Tire cost per mile", "Open work orders"],
       systems: ["tmt", "samsara"],
       agents: [
@@ -285,7 +293,7 @@ export const config = {
       ],
     },
     {
-      slug: "safety", name: "Safety and Compliance", state: "preview", visibleTo: ["ceo"],
+      slug: "safety", name: "Safety and Compliance", state: "built", visibleTo: ["ceo"],
       kpis: ["Driver safety score", "Inspections", "Harsh events per 1,000 miles"],
       systems: ["samsara", "fmcsa", "prepass"],
       agents: [
@@ -299,7 +307,7 @@ export const config = {
       ],
     },
     {
-      slug: "finance", name: "Finance", state: "preview", visibleTo: ["ceo"],
+      slug: "finance", name: "Finance", state: "built", visibleTo: ["ceo"],
       kpis: ["Cost per mile", "Fuel spend", "Payroll by department (restricted)"],
       systems: ["wex", "eia", "xpertfuel", "prepass", "contpaqi", "onprem_sql"],
       agents: [
@@ -309,7 +317,7 @@ export const config = {
       ],
     },
     {
-      slug: "crossborder", name: "Cross-Border", state: "preview", visibleTo: ["ceo"],
+      slug: "crossborder", name: "Cross-Border", state: "built", visibleTo: ["ceo"],
       kpis: ["Manifests on time", "Crossing delay", "Cross-border on-time %"],
       systems: ["borderconnect", "mcleod", "samsara"],
       agents: [

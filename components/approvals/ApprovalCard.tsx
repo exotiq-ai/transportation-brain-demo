@@ -23,7 +23,7 @@ export function ApprovalCard({ a, compact }: { a: Approval; compact?: boolean })
   const act = (status: ApprovalStatus) => { const msg = decideApproval(a.id, status); if (msg) toast(msg); };
   const pending = a.status === "pending";
   return (
-    <li data-testid={`approval-${a.id}`} data-status={a.status} className={cn("rounded-xl border border-line bg-panel", compact ? "p-3.5" : "p-4")}>
+    <li id={compact?undefined:a.id} data-testid={`approval-${a.id}`} data-status={a.status} className={cn("rounded-xl border border-line bg-panel", compact ? "p-3.5" : "scroll-mt-3 p-4 target:border-accent target:ring-2 target:ring-accent-soft")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
@@ -49,7 +49,7 @@ export function ApprovalCard({ a, compact }: { a: Approval; compact?: boolean })
           <>
             <Button size="sm" variant="good" onClick={() => act("approved")}><Check aria-hidden className="h-3.5 w-3.5" />{t.actions.approve}</Button>
             <Button size="sm" variant="danger" onClick={() => act("rejected")}><X aria-hidden className="h-3.5 w-3.5" />{t.actions.reject}</Button>
-            {compact ? <Link href="/approvals" className="inline-flex h-7 items-center rounded-md border border-line-strong px-2.5 text-xs font-medium hover:bg-panel-2">{t.actions.open}</Link>
+            {compact ? <Link href={"/approvals#"+a.id} className="inline-flex h-7 items-center rounded-md border border-line-strong px-2.5 text-xs font-medium hover:bg-panel-2">{t.actions.open}</Link>
               : <Button size="sm" onClick={() => act("changes_requested")}><MessageSquareReply aria-hidden className="h-3.5 w-3.5" />{t.actions.requestChanges}</Button>}
             <span className="text-[11px] text-muted">Nothing is sent either way.</span>
           </>

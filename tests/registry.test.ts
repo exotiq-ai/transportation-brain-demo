@@ -38,10 +38,12 @@ describe("tool registry", () => {
   });
   it("every write tool is queued for approval and never runs", async () => {
     const writes = listTools().filter((t) => t.access === "write");
-    expect(writes.map((t) => t.id).sort()).toEqual(["borderconnect.submitManifest", "mcleod.proposeRateChange", "mcleod.reassignLoad"]);
+    expect(writes.map((t) => t.id).sort()).toEqual(["borderconnect.submitManifest", "mcleod.proposeCapacityTransfer", "mcleod.proposeRateChange", "mcleod.reassignLoad", "mcleod.requestCheckIn"]);
     const inputs: Record<string, unknown> = {
       "borderconnect.submitManifest": { loadId: "L-20417" },
       "mcleod.proposeRateChange": { changes: [{ laneId: "a>b", lane: "A to B", currentRate: 2.4, proposedRate: 2.6 }] },
+      "mcleod.proposeCapacityTransfer": { weekStart: "2027-01-25", recipient: "Columbus", sources: [{ hub: "Detroit", loads: 2 }] },
+      "mcleod.requestCheckIn": { unit:"4417", loadId:"L-20518", eta:"11:42 AM", note:"Verify window." },
       "mcleod.reassignLoad": { loadIds: ["L-20701"], plan: "Test." },
     };
     for (const t of writes) {

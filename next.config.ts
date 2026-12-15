@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: process.cwd(),
   devIndicators: false,
   // Server-side names from the handoff, exposed to the in-browser tool registry.
   env: {

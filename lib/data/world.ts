@@ -1,6 +1,7 @@
 // Seeded in-memory world. Deterministic: same seed, same data, every load.
 // Nothing here is real. UI code must never import this file. Tools read it.
 import seedrandom from "seedrandom";
+import { interpolate, nearby, returnTrip, trackFor } from "@/lib/geo/routes";
 import { config } from "@/lib/config";
 import { storyline } from "@/lib/data/storyline";
 import { DAY, HOUR, DEMO_NOW, dayOfWeek, dayStart, iso, monthToDate, weekOfDay, calendarWeekStartDay } from "@/lib/time";
@@ -296,7 +297,9 @@ function build(): World {
     if (t.status === "in_shop") { driver.hoursRemaining = 11; continue; }
     if (t.status === "at_hub") { driver.hoursRemaining = Math.round(between(8, 11) * 10) / 10; continue; }
     if (t.status === "empty") {
-      t.location = `near ${pick(WAYPOINTS[t.hubId] ?? [hubName(t.hubId)])}`;
+      rnd(); // preserve the original seeded sequence
+      const returning = returnTrip(t.unit, t.hubId);
+      t.location = nearby(interpolate(returning.track, returning.progress).point);
       t.speedMph = int(54, 66);
       continue;
     }
@@ -305,7 +308,7 @@ function build(): World {
     if (loadedCount === askIdx) lane = crossingLanesOf(t.hubId)[0];
     if (t.unit === s.truck.unit) lane = laneById.get(truckLaneId) ?? lane;
     const driveHours = lane.practicalMiles / 48 + 2;
-    const progress = t.unit === s.truck.unit ? 0.54 : between(0.15, 0.85);
+    const progress = t.unit === s.truck.unit ? 0.61 : between(0.15, 0.85);
     const pickup = nowMs - driveHours * progress * HOUR;
     const id = `L-${activeSeq + loadedCount}`;
     loadedCount++;
@@ -316,7 +319,8 @@ function build(): World {
     });
     t.currentLoadId = id;
     t.speedMph = int(55, 67);
-    t.location = t.unit === s.truck.unit ? "near Charleston, WV" : `near ${pick(lane.crossBorder && progress > 0.4 ? WAYPOINTS._south : WAYPOINTS[t.hubId] ?? [hubName(t.hubId)])}`;
+    if (t.unit !== s.truck.unit) rnd(); // preserve the scenario seed
+    t.location = nearby(interpolate(trackFor(t.hubId, lane.destinationId), progress).point);
     driver.hoursRemaining = t.unit === s.truck.unit ? 6.5 : Math.round(between(1.5, 9.5) * 10) / 10;
     if (lane.crossBorder) {
       const isAsk = id === s.manifest.askLoadId;

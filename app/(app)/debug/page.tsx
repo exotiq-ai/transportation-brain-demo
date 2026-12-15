@@ -1,5 +1,5 @@
 "use client";
-import { Page } from "@/components/layout/AppShell";
+import { Page, RoleNotAllowed } from "@/components/layout/AppShell";
 import { Card, Skeleton } from "@/components/ui";
 import { pct } from "@/lib/format";
 import { loadDashboard } from "@/lib/selectors";
@@ -15,6 +15,8 @@ export default function Debug() {
   const brain = useSession((s) => s.brain);
   const approvals = useApprovalsStore((s) => s.approvals.length);
   const events = useAuditStore((s) => s.events.length);
+  const role=useSession(s=>s.role);
+  if(role!=="ceo") return <RoleNotAllowed what="Debug"/>;
   if (!data) return <Page title="Debug: storyline numbers"><Skeleton className="h-64" /></Page>;
   const col = data.workforce.points.find((p) => p.hubId === "columbus" && p.weekOffset === 1);
   const rows: [string, string][] = [

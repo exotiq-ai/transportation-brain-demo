@@ -82,3 +82,31 @@ Judgment calls made where `HANDOFF.md` was silent or where two requirements pull
 - Live-LLM mode (stretch).
 - Executing an approved write. By design.
 - A map view. The handoff asked for a table.
+
+## Fleet command update · December 15, 2026
+
+This section supersedes the original notes about deployment status, director previews, table-only navigation and the absence of a remote. The source is the transportation-brain-demo GitHub repository. The Netlify site was reviewed as the baseline. All new work is local to the prototype branch.
+
+### Demonstration and data
+
+- The interface uses the provisional name TruckingOS, keeps the simulation notice visible and supports both light and dark themes. Inter and the map are served locally. The original fictional clock, role names, fleet size, story events and operator targets remain. The 6 AM snapshot anchors the KPIs. Session decisions get their own timestamps.
+- The supplied systems diagram informs the inventory and dependency paths. PC Miler and Xpert Fuel appear via McLeod. The fuel compliance report has a scheduled SQL path. CONTPAQ i has a separate local HR path. Only departmental payroll totals are available to the CEO. No personal payroll records exist.
+- Thirteen sources provide mock records, two are awaiting scope and four are requests. Desktop applications illustrate the slide. There is no external AI, MCP connection, database, payroll access or API. The January switch describes expected access and does not unlock fictional history.
+- Added a local single-file export for a browser presentation. It embeds production CSS, Inter, vector geography and a mock-only bundle with a fragment router. It excludes the web gate and does not communicate with the Next server. It is safe to regenerate only with synthetic fixtures.
+
+### Operations and financial estimates
+
+- Positions and times for loaded units are derived from the same dispatched load used in the directory and truck lookup. Empty returns and crossings are approximations. The map uses Natural Earth geometry and a separate generated corridor graph. It does not infer paid miles from pixels. Playback interpolates trips for three hours on either side of dispatch. Totals and decision inputs remain fixed. Reduced motion starts paused. Large screens offer a five-story wall with direct links back to the work.
+- Workforce 105 counts whole weekly load slots. A transfer conserves capacity across the network. Donors retain the target buffer. Early shop returns are contingent, bounded by the selected eligible work orders, and still need verification. The upper warning is a planning assumption for excess capacity. Validate that threshold, load equivalents, timing and equipment fit with dispatch.
+- The proposed Thursday swaps cover a subset of planned empty miles. Their value uses the $1.98 discovery baseline. A prior week’s loss, an avoidable cost estimate and a realized saving are different measures.
+- CEO Business compares twelve weekly periods. The latest four weeks of delivered loads drive account contribution. Linehaul uses contract rate times loaded miles. Day-level ledger costs are allocated across loaded and empty miles. Empty cost is a component of that allocation. The ledger already includes driver pay, fuel and tolls. Account results reconcile to the fleet. This is a management estimate with no claim to audited net income.
+- Pricing annualizes four weeks by 13. The brief uses the raw market gap. A proposal rounds rates to cents per mile before calculating the change, so the two dollar values differ slightly. The downside scenario holds operating costs fixed as volume falls. The owner’s target is measured against whole-fleet modeled linehaul. The $100M+ company context could include income streams outside that denominator. Do not infer the full company P&L.
+- The Operations diesel scenario uses assumed fuel economy. Finance holds recorded gallons constant over the displayed period. WEX amounts are rounded per receipt. Suspicious fills prompt review without attributing intent. Tire savings are gross purchase-price comparisons at the stated volume. A 90-day TMT sample cannot establish tire lifetime cost per mile.
+- Coaching cutoffs are adjustable assumptions. Carrier information stays separate from individual driver scores. Driver hours and ETAs are indicative, with no automated regulatory, route or disciplinary decisions.
+
+### Authority and continuity
+
+- The tool registry mediates reads and holds every proposed write. Both roles can request a customs review. Only the CEO can decide it. An existing pending or approved filing prevents a second proposal for the same load. No tool executes a filing, a message or a dispatch change. The fuel investigation is a local follow-up.
+- Dialogs and cached data follow role changes. Chat histories and weekly notes are separated by role. Both roles can work on shared Operations follow-ups. A role check is repeated on the decision itself. Reset invalidates outstanding plan calls and discards the old audit state.
+- Weekly review uses simulated department owners and dates. Its downloadable HTML is generated locally and contains that role’s notes. State lasts until refresh or reset. No calendar invitations, emails or tickets are created.
+- Still open for discovery are actual source permissions, identifiers, refresh cadence, accounting conventions, detention timestamps, equipment constraints, hub spellings, January upgrade fields, and the two unidentified use cases. See DEMO_REVIEW.md for the proposed validation sequence.

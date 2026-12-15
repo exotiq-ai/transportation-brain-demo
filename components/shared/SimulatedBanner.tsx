@@ -1,11 +1,20 @@
 import { FlaskConical } from "lucide-react";
 import { t } from "@/lib/i18n/en";
+import { cn } from "@/lib/utils";
 
-export function SimulatedBanner() {
+export function SimulatedBanner({ inline = false }: { inline?: boolean }) {
   return (
-    <div role="note" data-testid="simulated-banner" className="flex h-7 shrink-0 items-center justify-center gap-2 bg-sim text-xs font-semibold tracking-wide text-white dark:text-slate-900">
-      <FlaskConical aria-hidden className="h-3.5 w-3.5" />
-      {t.banner}
+    <div
+      role="note"
+      data-testid="simulated-banner"
+      className={cn(
+        "flex shrink-0 items-center justify-center gap-1.5 font-medium",
+        inline ? "text-[11px] text-muted" : "h-7 bg-sim text-xs text-white dark:text-slate-900",
+      )}
+    >
+      <FlaskConical aria-hidden className="size-3.5 shrink-0" />
+      <span className={inline ? "hidden xl:inline" : ""}>{t.banner}</span>
+      {inline && <span className="text-[10px] sm:text-[11px] xl:hidden">Simulated data</span>}
     </div>
   );
 }

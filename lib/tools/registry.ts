@@ -3,6 +3,7 @@
 import seedrandom from "seedrandom";
 import { config, systemById } from "@/lib/config";
 import { useApprovalsStore } from "@/lib/store/approvals";
+import { useSession } from "@/lib/store/session";
 import { useAuditStore } from "@/lib/store/audit";
 import { catalog } from "@/lib/tools/catalog";
 import { NotImplementedError, type Role, type ToolContext, type ToolDefinition, type ToolResult } from "@/lib/tools/types";
@@ -37,6 +38,11 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function callTool<I, O>(toolId: string, input: I, ctx: ToolContext): Promise<ToolResult<O>> {
   const tool = tools.get(toolId);
+  const epoch = ctx.epoch ?? useSession.getState().epoch;
+  if (epoch !== useSession.getState().epoch) {
+    return { callId:"expired", toolId, args:input, system:tool?.system ?? "mcleod", status:"error",
+      message:"Demo was reset.", simulated:true, at:ctx.now.toISOString(), latencyMs:0 };
+  }
   const callId = `call_${String(++callSeq).padStart(5, "0")}`;
   const latencyMs = 300 + Math.floor(ctx.rng() * 600);
   const at = ctx.now.toISOString();
@@ -44,6 +50,7 @@ export async function callTool<I, O>(toolId: string, input: I, ctx: ToolContext)
 
   const finish = (r: Omit<ToolResult<O>, "callId" | "toolId" | "args" | "latencyMs" | "simulated" | "at">): ToolResult<O> => {
     const result: ToolResult<O> = { callId, toolId, args: input, latencyMs, simulated: true, at, ...r };
+    if(epoch !== useSession.getState().epoch) return result;
     audit({
       at, actor: ctx.actor, role: ctx.role, action: tool ? tool.label : "Unknown tool", system: tool?.system, toolId,
       result: result.status, traceId: ctx.traceId, callId, detail: result.message, session: !ctx.seeded,

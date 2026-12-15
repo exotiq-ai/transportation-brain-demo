@@ -6,7 +6,7 @@ export interface BriefSentence { text: string; directorSlug: string }
 export interface Brain {
   ready: boolean;
   exceptions: Exception[];
-  brief: { sentences: BriefSentence[]; traceId: string } | null;
+  brief: { lostBackhauls: number; sentences: BriefSentence[]; traceId: string } | null;
   missing: MissingDataRequest[];
 }
 export interface ChatMessage {

@@ -32,6 +32,8 @@ export interface ToolContext {
   actor: string; // agent id or "user"
   now: Date; // fixed demo clock
   rng: () => number; // seeded
+  /** A reset invalidates any pending work in the previous session. */
+  epoch?: number;
   /** Groups calls into one explainable trace. */
   traceId?: string;
   /** Background (overnight) runs record a simulated latency but do not wait for it. */

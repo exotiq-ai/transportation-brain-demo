@@ -117,7 +117,11 @@ function PermissionList({ trace }: { trace: Trace }) {
 export function TraceDrawer() {
   const id = useSession((s) => s.traceOpen);
   const openTrace = useSession((s) => s.openTrace);
-  const trace = useAuditStore((s) => (id ? s.traces[id] : undefined));
+  const role = useSession(s => s.role);
+  const requested = useAuditStore((s) => (id ? s.traces[id] : undefined));
+  const trace = requested?.calls.every(call =>
+    call.status === "denied" || getTool(call.toolId)?.allowedRoles.includes(role)
+  ) ? requested : undefined;
   const byId = new Map(trace?.calls.map((c) => [c.callId, c]));
   const ms = trace?.calls.reduce((a, c) => a + c.latencyMs, 0) ?? 0;
   return (

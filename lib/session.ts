@@ -15,7 +15,9 @@ async function seed() {
   resetRegistry();
   resetTraces();
   resetClock();
-  useSession.getState().setBrain(await runOvernight());
+  const session = useSession.getState();
+  const brain = await runOvernight();
+  if (session.epoch === useSession.getState().epoch) session.setBrain(brain);
 }
 
 /** Idempotent. Safe to call from every page. */

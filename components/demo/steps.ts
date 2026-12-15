@@ -8,13 +8,105 @@ export interface DemoStep {
   action?: "open_top_exception" | "ask_underpriced" | "vp_payroll" | "january";
 }
 export const demoSteps: DemoStep[] = [
-  { route: "/", target: "brief-card", where: "CEO Brief", narration: "This is what you open at 6 a.m. Nobody built this report." },
-  { route: "/", target: "kpi-row", where: "CEO Brief", narration: "Your numbers, against your targets." },
-  { route: "/", target: "exception-top", where: "CEO Brief", narration: "It found the problem, and it shows its work. Every step on the right is a system it called.", action: "open_top_exception" },
-  { route: "/directors/operations?tab=deadhead", target: "ops-kpis", where: "Operations Director", narration: "This is what your VP sees. Same number, more depth." },
-  { route: "/ask", target: "ask-panel", where: "Ask the Brain", narration: "Your premium pricing goal, lane by lane.", action: "ask_underpriced" },
-  { route: "/approvals", target: "approvals-list", where: "Approvals", narration: "It recommends. A person decides. Nothing is sent without you." },
-  { route: "/ask", target: "ask-panel", where: "Ask the Brain, as VP Operations", narration: "The same brain answers differently depending on who asks. Here the VP asks for payroll.", action: "vp_payroll" },
-  { route: "/systems", target: "system-map", where: "System Map", narration: "What is connected today, what opens in January, and the two layers we would add.", action: "january" },
-  { route: "/", target: "missing-data", where: "CEO Brief", narration: "It tells you what it does not know." },
+  {
+    route: "/",
+    target: "brief-card",
+    where: "CEO Brief",
+    narration: "Start the day with three decisions. Open the full brief or trace a finding back to its records.",
+  },
+  {
+    route: "/",
+    target: "kpi-row",
+    where: "CEO Brief",
+    narration: "Each KPI uses the same calculation in the brief, the department workspace and chat.",
+  },
+  {
+    route: "/?view=business",
+    target: "business",
+    where: "Business performance",
+    narration:
+      "Compare sales with operating contribution across 12 weeks. Open a customer to see which routes earn the margin and which carry the empty miles.",
+  },
+  {
+    route: "/fleet?unit=4417",
+    target: "fleet-tracking",
+    where: "Fleet map",
+    narration: "Follow unit 4417 from Detroit to Charlotte. Wall mode plays the dispatch briefing across the network.",
+  },
+  {
+    route: "/",
+    target: "exception-top",
+    where: "CEO Brief",
+    narration: "It found the problem, and it shows its work. Every step on the right is a system it called.",
+    action: "open_top_exception",
+  },
+  {
+    route: "/directors/operations?tab=deadhead",
+    target: "ops-kpis",
+    where: "Operations Director",
+    narration:
+      "A customer moved pickups to Friday. The return plan shows how two Thursday swaps could recover empty miles.",
+  },
+  {
+    route: "/directors/operations?tab=workforce",
+    target: "capacity",
+    where: "Workforce 105",
+    narration:
+      "Try Auto-balance. It protects each donor hub and shows which trucks need an earlier shop release to cover Columbus.",
+  },
+  {
+    route: "/ask",
+    target: "ask-panel",
+    where: "Ask the Brain",
+    narration: "Your premium pricing goal, lane by lane.",
+    action: "ask_underpriced",
+  },
+  {
+    route: "/directors/pricing",
+    target: "pricing",
+    where: "Pricing & revenue",
+    narration:
+      "Move the volume slider. How much freight can we lose before a higher rate cuts revenue? Fleet lift compares the result to the owner’s goal.",
+  },
+  {
+    route: "/directors/crossborder?load=L-20417",
+    target: "manifest",
+    where: "Cross-border",
+    narration:
+      "Compare dispatch, driver assignment and filing status. A complete draft still needs a person to review it.",
+  },
+  {
+    route: "/approvals",
+    target: "approvals-list",
+    where: "Approvals",
+    narration: "Inspect the proposed change and its evidence before you decide. Approvals stay in this simulation.",
+  },
+  {
+    route: "/ask",
+    target: "ask-panel",
+    where: "Ask the Brain, as VP Operations",
+    narration: "The same brain answers differently depending on who asks. Here the VP asks for payroll.",
+    action: "vp_payroll",
+  },
+  {
+    route: "/systems",
+    target: "system-map",
+    where: "System Map",
+    narration:
+      "Inspect a source and try a read. January highlights expected upgrades. Architecture shows the proposed gateway.",
+    action: "january",
+  },
+  {
+    route: "/",
+    target: "missing-data",
+    where: "CEO Brief",
+    narration: "Three questions need better data or a new source. Take them to the weekly meeting.",
+  },
+  {
+    route: "/review#requests",
+    target: "agenda",
+    where: "Weekly review",
+    narration:
+      "Give missing information an owner and a due date. Download a meeting brief with decisions, performance and next steps.",
+  },
 ];

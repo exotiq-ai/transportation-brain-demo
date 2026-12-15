@@ -1,82 +1,69 @@
-# Transportation Brain (prototype)
+# TruckingOS · Transportation Brain
 
-A clickable prototype of an AI "brain of the operation" for a trucking company owner and one department head. It is a sales and alignment asset, not the product.
+A clickable simulation for a contract carrier’s CEO and VP Operations. It starts at 6 AM Eastern on Wednesday, January 20, 2027. The scenario uses 420 tractors, 460 drivers, six home hubs and two approximate border destinations. Names, loads, customers, location history, performance and transactions are synthetic. The operating targets come from the discovery brief. Fleet size, departments, dates and hub geography are illustrative.
 
-**All data is simulated.** There are no real API calls, no real company data, and no real people in this repo. Customer, driver, and lane names are invented, and any match with a real business is coincidental.
+Read the [baseline review and presentation guide](DEMO_REVIEW.md), [original handoff](HANDOFF.md) and [decision log](DECISIONS.md). The original [Netlify preview](https://transportation-brain-preview.netlify.app/) is a separate baseline.
 
-Read `HANDOFF.md` for the full spec and `DECISIONS.md` for every judgment call made while building it.
+## Present
 
-## Run it
+Open the exported **TruckingOS.html** in a modern desktop browser. It contains the interface, fonts, sample data and map. No account, server or network is needed. The file is a public-style simulation with no access gate. It contains no secrets or customer exports.
 
-```bash
-pnpm install
+- Choose **Start demo** for a 15-step walkthrough. **Reset** restores the seeded morning and four original approval requests.
+- From **Fleet map**, select unit 4417 or choose **Wall mode** on a large screen. Click any story to inspect the related work. The timeline covers three hours either side of dispatch. Switch layers to see deadhead, next week’s staffing or service by hub.
+- From **CEO Brief → Business**, compare sales with estimated contribution and drill into customer lanes. Use **Pricing & revenue** to change rates and retained volume.
+- In **Operations**, review Thursday’s unfilled returns and try **Auto-balance** in Workforce 105. Review who gives up capacity and what depends on the shop.
+- Use **⌘K** or **Ctrl+K** for Ask the Brain. Try “Where is truck 4417?”, “Can repricing hit our revenue goal?” and “Which border loads need a filing?” The 15 plans are scripted. Unsupported questions get a fallback.
+- Switch to **VP Operations** to see the filtered brief, weekly review and approvals. Ask for payroll and inspect the denial.
+- In **System Map**, inspect a source and run a sample read. In **Weekly review**, assign a missing input, set a date and download a printable meeting brief before leaving.
+
+A reload resets the current browser session. A downloaded brief is a separate, portable copy that includes the current role’s meeting notes. Nothing in the application sends messages, submits filings, contacts source systems or executes an approved change.
+
+## Run or rebuild
+
+Use Node 22 and pnpm 10. The table, chart and map views use the same underlying seed and tools in both builds.
+
+```sh
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open http://localhost:3000. In local development the passcode gate is off unless `DEMO_PASSCODE` is set.
+Open [localhost:3000](http://localhost:3000). To build a fresh single-file copy run `pnpm portable`. The output lives at `output/TruckingOS.html`. The portable entry point in `scripts/portable` replaces Next routing with fragment URLs, uses production styles and includes the local map. No environment file is bundled.
 
-```bash
-pnpm build        # production build, zero TypeScript errors
-pnpm test         # Vitest: KPI math, tool registry, storyline, agents, architecture guards
-pnpm test:e2e     # Playwright: builds, starts the app, walks the guided demo
+```sh
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm test:e2e
 ```
 
-If Playwright cannot find a browser, run `pnpm exec playwright install chromium`, or point `PW_CHROMIUM` at a Chromium binary.
+The browser suite builds and runs the gated app on port 3210. If Chromium is missing, use `pnpm exec playwright install chromium` or set `PW_CHROMIUM` to a Chromium executable. Stop the development server before a production build since both write to `.next`.
 
-## Environment variables
+## Server settings
 
-| Name | Purpose |
-|---|---|
-| `DEMO_PASSCODE` | Passcode for the gate page. **Required in production.** With no passcode a production deploy shows a notice instead of the app. |
-| `ADAPTER` | `mock` (default) or `live`. Only `mock` works. |
-| `NEXT_PUBLIC_COMPANY_NAME` | Top-bar company name. Defaults to "Your Company". |
-| `DEMO_NOW` | Demo clock. Defaults to Wednesday, January 20, 2027, 6:00 AM Eastern. |
-| `LLM_MODE`, `ANTHROPIC_API_KEY` | Reserved for the optional live-LLM stretch. Not built. Unused. |
+| Variable | Behavior |
+| --- | --- |
+| `DEMO_PASSCODE` | Courtesy gate. Without a passcode the development server opens and a production build displays the gate configuration page. |
+| `DEMO_OPEN` | An explicit `true` bypasses the gate. For local presentations bind the server to 127.0.0.1. |
+| `ADAPTER` | Defaults to `mock`. No live adapters exist. Setting `live` raises an error naming the missing adapter. |
+| `NEXT_PUBLIC_COMPANY_NAME` | Optional display name. An unconfirmed company uses the generic prototype identity. |
+| `DEMO_NOW` | Optional build-time override. Scenario dates and weekly comparisons are designed around the default Wednesday. |
 
-See `.env.example`.
+The app includes the repo’s Netlify configuration. This branch makes no changes to the hosted site. The passcode and browser role switcher are demonstration controls. Never put live credentials or private production data into this client.
 
-## Where things live
+## Code map
 
-| Path | What |
-|---|---|
-| `lib/config.ts` | Every unconfirmed fact: company name, fleet size, hubs, directors, system inventory, targets, demo clock. Change them here and nowhere else. |
-| `lib/kpi/` | KPI definitions as pure functions. The only place KPI math lives. |
-| `lib/tools/` | The tool layer: `types.ts`, `registry.ts`, `catalog.ts`. |
-| `lib/data/` | Seeded generators and the storyline. Only the tool catalog may import this. |
-| `lib/agents/` | Scripted intents, the router, the plans, and the overnight run. |
-| `lib/selectors.ts` | View models for dashboards, built on `callTool`. |
-| `lib/store/` | Zustand stores: session, approvals, audit log. |
-| `components/`, `app/` | UI. Never imports `lib/data`. A test enforces this. |
+| Location | Responsibility |
+| --- | --- |
+| `lib/config.ts` | Scenario, targets, roles, departments and system inventory |
+| `lib/data/` | Deterministic generators and story events, accessed only by the tool catalog |
+| `lib/tools/` | Record contracts, mock adapters, role checks, degraded results and proposed changes |
+| `lib/agents/` | Overnight run, scripted questions, decisions and source probes |
+| `lib/kpi/` | Dispatch, business, pricing, department and fleet calculations |
+| `lib/selectors.ts`, `lib/fleet.ts`, `lib/business.ts`, `lib/departmentSelectors.ts` | Role-scoped view models built from tool calls |
+| `lib/store/`, `lib/review*.ts` | Session, audit, approvals, agenda, follow-ups and print export |
+| [lib/geo](lib/geo/README.md), `components/fleet/` | Local cartography, playback, hub layers, flight transitions and the dispatch wall |
+| `components/`, `app/` | Shared interface, role-specific views and Next routes. `/debug` provides a CEO-only scenario check. |
 
-## The swap point: mock to live
+## Moving toward a pilot
 
-Every read and write goes through `callTool` in `lib/tools/registry.ts`. Each tool in `lib/tools/catalog.ts` has a `mock` function and an optional `live` function.
-
-To connect a real system:
-
-1. Add a `live` function to the tool in `lib/tools/catalog.ts`. It must return the same output type as the `mock`.
-2. Set `ADAPTER=live`.
-
-No UI code changes. Permission checks, the approval queue, degraded states, and the audit log all sit in the registry and apply to both adapters.
-
-With `ADAPTER=live` and no `live` function, the app stops with an error that names the tool, for example: `Tool "mcleod.getLoads" needs a live adapter.` That is deliberate.
-
-Two things to know before a real build:
-
-- The registry runs in the browser in this prototype, because there is no backend. A live adapter that holds credentials must run on the server. Move `callTool` behind a server route at that point. The tool contract does not change.
-- Write tools never execute, in either adapter. They create approval requests. Executing an approved write is not built.
-
-## How the screens get their data
-
-1. On load, a seeded "overnight run" (`lib/agents/overnight.ts`) has each agent call tools through the registry.
-2. What the agents find becomes the exceptions, the four seeded approvals, the missing-data requests, and the morning brief. Nothing on the CEO Brief is typed in by hand.
-3. Dashboards load through `lib/selectors.ts`, which calls the same tools and the same KPI functions. That is why deadhead reads 5.4% on the CEO Brief, on the Operations page, and in a chat answer.
-4. Ask the Brain routes a question to one of ten scripted plans. No LLM is called. Unmatched questions get a fallback, never an invented answer.
-
-`/debug` (not in the navigation) shows the storyline numbers as computed.
-
-## Deploying
-
-Target is Vercel, `main` to production. Set `DEMO_PASSCODE` in the project's environment variables first. `robots.txt` disallows everything and pages carry `noindex`.
-
-This repo has not been deployed. See `DECISIONS.md`.
+Keep the tool contracts. Put authentication, authorization, access to real systems, audit storage and proposal state on a server before introducing any sensitive data. Verify the data owner, freshness and semantics of each read against an actual weekly close. The [review](DEMO_REVIEW.md) outlines a read-only trial. No implementation of an approved external write is included.

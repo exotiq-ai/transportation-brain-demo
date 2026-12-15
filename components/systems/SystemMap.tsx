@@ -1,13 +1,15 @@
 "use client";
-import { Background, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import { Background, Controls, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Brain, Database, Server, ShieldCheck, UserRound, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Page } from "@/components/layout/AppShell";
 import { categoryIcon, ConnBadge } from "@/components/shared/bits";
 import { Card, SegTabs, Sheet } from "@/components/ui";
 import { config, directorBySlug, type BadgeKind, type SystemConfig } from "@/lib/config";
 import { useSession } from "@/lib/store/session";
+import { DesktopClients, SourceExplorer, TryRead } from "./SourceExplorer";
 import { cn } from "@/lib/utils";
 
 type NodeData = {
@@ -45,6 +47,9 @@ function Box({ data }: NodeProps<Node<NodeData>>) {
 const nodeTypes = { box: Box };
 
 export function SystemMap() {
+  const [view,setView]=useState<"explorer"|"architecture">("explorer");
+  const router=useRouter();
+  const role=useSession(s=>s.role);
   const january = useSession((s) => s.january);
   const setJanuary = useSession((s) => s.setJanuary);
   const [filter, setFilter] = useState<BadgeKind | "">("");
@@ -54,7 +59,7 @@ export function SystemMap() {
   const { nodes, edges } = useMemo(() => {
     const nodes: Node<NodeData>[] = [];
     const edges: Edge[] = [];
-    const ROW = 56;
+    const ROW = 66;
     const midY = ((config.systems.length - 1) * ROW) / 2;
     const edge = (a: string, b: string, dashed = false): Edge => ({ id: `${a}-${b}`, source: a, target: b, style: { stroke: "var(--line-strong)", strokeWidth: 1.2, strokeDasharray: dashed ? "4 4" : undefined } });
     // Systems reached through McLeod sit directly under it, indented.
@@ -62,19 +67,21 @@ export function SystemMap() {
     ordered.forEach((s, i) => {
       const badges = badgesOf(s, january);
       const via = s.access === "via_mcleod";
-      nodes.push({ id: s.id, type: "box", position: { x: via ? 26 : 0, y: i * ROW }, data: {
+      nodes.push({ id: s.id, type: "box", position: { x: via ? -300 : 0, y: i * ROW }, data: {
         kind: "system", title: s.name, category: s.categoryConfirmed ? s.category : `${s.category} (unconfirmed)`, badges, sysId: s.id, selected: sel === s.id,
         dim: !!filter && !badges.includes(filter), sensitive: sensitivity && !!s.sensitive, changed: january && !!s.january,
       } });
-      if (!via) edges.push(edge(s.id, "data", s.access === "not_connected"));
+      if(via)edges.push(edge(s.id,"mcleod"));
+      else if(s.access!=="not_connected") edges.push(edge(s.id, "data"));
+      if(s.id==="xpertfuel")edges.push(edge("xpertfuel","onprem_sql",true));
     });
     nodes.push({ id: "data", type: "box", position: { x: 370, y: midY - 60 }, data: { kind: "layer", title: "Data layer", sub: "KPIs defined once", selected: sel === "data", dim: !!filter && filter !== "Proposed" } });
     nodes.push({ id: "gateway", type: "box", position: { x: 620, y: midY - 60 }, data: { kind: "layer", title: "Gateway", sub: "Roles + audit", selected: sel === "gateway", dim: !!filter && filter !== "Proposed" } });
     nodes.push({ id: "ceo", type: "box", position: { x: 870, y: midY - 28 }, data: { kind: "brain", title: config.ceoAgent.name, sub: "Sees every director", dim: !!filter } });
-    edges.push(edge("data", "gateway"), edge("gateway", "ceo"));
+    edges.push({...edge("data","gateway"),animated:true,style:{stroke:"var(--accent)",strokeWidth:2}}, {...edge("gateway","ceo"),animated:true,style:{stroke:"var(--accent)",strokeWidth:2}});
     const dStart = midY - ((config.directors.length - 1) * 72) / 2 - 20;
     config.directors.forEach((d, i) => {
-      nodes.push({ id: `d-${d.slug}`, type: "box", position: { x: 1100, y: dStart + i * 72 }, data: { kind: "director", title: d.name, sub: d.state === "built" ? "Built" : "Preview", dim: !!filter } });
+      nodes.push({ id: `d-${d.slug}`, type: "box", position: { x: 1100, y: dStart + i * 72 }, data: { kind: "director", title: d.name, sub: d.agents.length+" agents", dim: !!filter } });
       edges.push(edge("ceo", `d-${d.slug}`));
     });
     nodes.push({ id: "p-owner", type: "box", position: { x: 1330, y: midY - 70 }, data: { kind: "people", title: "Owner", sub: "CEO role", dim: !!filter } });
@@ -87,23 +94,34 @@ export function SystemMap() {
   const layer = sel ? LAYERS[sel] : undefined;
   const allBadges: BadgeKind[] = ["Connected", "Via McLeod", "Upgrade in January", "Write-restricted", "Sensitive", "Requested", "Proposed"];
   return (
-    <Page title="System Map" sub="Your architecture slide, with honest statuses and the two layers it is missing.">
+    <Page title="System Map" sub="Inspect each source, try a simulated read or follow the data into a department." right={
+      <SegTabs label="System view" value={view} onChange={v=>{setView(v);setFilter("");}} tabs={[{id:"explorer",label:"Source explorer"},{id:"architecture",label:"Architecture"}]}/>
+    }>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <SegTabs label="When" value={january ? "after" : "today"} onChange={(v) => setJanuary(v === "after")} tabs={[{ id: "today", label: "Today" }, { id: "after", label: "After January upgrades" }]} />
         <label className="flex items-center gap-1.5 text-sm text-ink-2">Status
-          <select data-testid="status-filter" value={filter} onChange={(e) => setFilter(e.target.value as BadgeKind | "")} className="h-8 rounded-md border border-line-strong bg-panel px-2 text-sm"><option value="">All</option>{allBadges.map((b) => <option key={b}>{b}</option>)}</select>
+          <select data-testid="status-filter" value={filter} onChange={(e) => setFilter(e.target.value as BadgeKind | "")} className="h-8 rounded-md border border-line-strong bg-panel px-2 text-sm"><option value="">All</option>{allBadges.filter(b=>view==="architecture"||b!=="Proposed").map((b) => <option key={b}>{b}</option>)}</select>
         </label>
         <label className="flex items-center gap-1.5 text-sm text-ink-2"><input type="checkbox" data-testid="sensitivity-toggle" checked={sensitivity} onChange={(e) => setSensitivity(e.target.checked)} />Show data sensitivity</label>
-        <span className="ml-auto text-xs text-muted">Click any box for detail.</span>
+        <span className="ml-auto text-xs text-muted">Select a source for details.</span>
       </div>
-      <p className="mb-3 text-[13px] text-ink-2">Today: four separate AI clients connect to one server. Proposed: one governed gateway.{january && <span className="ml-1 font-medium text-good">Showing the expected state after the upgrades. Green outlines mark what changes. Exactly what opens up is a discovery item.</span>}</p>
-      <Card data-demo="system-map" data-testid="system-map" className="h-[780px] overflow-hidden">
+      <p className="mb-3 text-[13px] text-ink-2">Status reflects the shared diagram. Upgrade changes are illustrative and do not change the sample records.{january && <span className="ml-1 font-medium text-good">Showing the expected state after the upgrades. Green outlines mark what changes. Exactly what opens up is a discovery item.</span>}</p>
+      {view==="explorer"?<SourceExplorer select={setSel} filter={filter} sensitive={sensitivity}/>:<>
+      <DesktopClients/>
+      <h2 className="mb-2 text-base font-semibold">Proposed architecture</h2>
+      <Card data-demo="system-map" data-testid="system-map" className="h-[720px] overflow-hidden">
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.04 }} minZoom={0.4} maxZoom={1.5} nodesDraggable={false} nodesConnectable={false} elementsSelectable
-          onNodeClick={(_, n) => setSel(n.id in LAYERS || config.systems.some((s) => s.id === n.id) ? n.id : null)} proOptions={{ hideAttribution: true }}>
+          onNodeClick={(_,n)=>{
+            if(n.id.startsWith("d-"))router.push("/directors/"+n.id.slice(2));
+            else if(n.id==="ceo"||n.id==="p-owner")router.push("/");
+            else if(n.id==="p-leaders")router.push(role==="ceo"?"/directors":"/directors/operations");
+            else setSel(n.id);
+          }} proOptions={{ hideAttribution: true }}>
+          <Controls showInteractive={false}/>
           <Background color="var(--grid)" gap={20} />
         </ReactFlow>
       </Card>
-      <div className="mt-2 grid grid-cols-6 gap-2 text-center text-[11px] font-medium text-muted"><span>Source systems</span><span>Data layer</span><span>Gateway</span><span>AI CEO</span><span>Directors</span><span>People</span></div>
+      <div className="mt-2 grid grid-cols-6 gap-2 text-center text-[11px] font-medium text-muted"><span>Source systems</span><span>Data layer</span><span>Gateway</span><span>AI CEO</span><span>Directors</span><span>People</span></div></>}
 
       <Sheet open={!!sys || !!layer} onOpenChange={(v) => !v && setSel(null)} title={sys?.name ?? layer?.title ?? ""} description={sys ? `${sys.category}${sys.categoryConfirmed ? "" : " (category not confirmed)"}` : "Proposed layer"} testId="system-panel" width="max-w-md">
         {layer && (
@@ -113,6 +131,7 @@ export function SystemMap() {
             <p>{layer.more}</p>
           </div>
         )}
+        {sys && <TryRead key={sys.id+role} system={sys} close={()=>setSel(null)}/>}
         {sys && (
           <dl className="space-y-4 px-5 py-5 text-sm text-ink-2">
             <div className="flex flex-wrap gap-1.5" data-testid="panel-badges">{badgesOf(sys, january).map((b) => <ConnBadge key={b} kind={b} />)}</div>

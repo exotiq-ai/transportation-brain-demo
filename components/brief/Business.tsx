@@ -1,0 +1,567 @@
+"use client";
+
+import { ArrowRight, ArrowUpRight, ChevronRight, FileSearch, Search } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { SystemChip } from "@/components/shared/bits";
+import { Button, Card, Sheet, Skeleton } from "@/components/ui";
+import { loadBusiness } from "@/lib/business";
+import { num, pct, signed, usd } from "@/lib/format";
+import type { Account, BusinessView } from "@/lib/kpi/business";
+import { useSession } from "@/lib/store/session";
+import { dayLabel } from "@/lib/time";
+import { useData } from "@/lib/useData";
+import { cn } from "@/lib/utils";
+
+const shortDollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 2,
+});
+const dollarsDelta = (value: number) => `${value > 0 ? "+" : ""}${usd(value)}`;
+const windowLabel = `${dayLabel(-28)} – ${dayLabel(-1)}`;
+const series = {
+  revenue: { title: "Sales", name: "Linehaul sales" },
+  contribution: { title: "Contribution", name: "Est. contribution" },
+  operatingRatio: { title: "Ratio", name: "Operating ratio" },
+};
+type Metric = keyof typeof series;
+const axis = { fontSize: 11, fill: "var(--muted)" };
+const link = "inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline";
+const label = "text-xs font-medium text-muted";
+
+export function Business() {
+  const role = useSession((s) => s.role);
+  return role === "ceo" ? <BusinessContent /> : null;
+}
+
+function BusinessContent() {
+  const { data } = useData("business-performance", loadBusiness);
+  const openTrace = useSession((s) => s.openTrace);
+  const [active, setActive] = useState<Account>();
+  const [metric, setMetric] = useState<Metric>("revenue");
+  if (!data)
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-24" />
+        <Skeleton className="h-72" />
+        <Skeleton className="h-56" />
+      </div>
+    );
+  const { view, traceId } = data;
+  const { last, current, deltas } = view;
+  const cards: { title: string; value: string; delta: string; good: boolean; sub: string; metric: Metric }[] = [
+    {
+      title: "Weekly linehaul sales",
+      value: usd(last.revenue),
+      delta: signed(deltas.sales, 1, "%"),
+      good: deltas.sales >= 0,
+      sub: "vs. last week",
+      metric: "revenue",
+    },
+    {
+      title: "Four-week sales",
+      value: usd(current.revenue),
+      delta: signed(deltas.trend, 1, "%"),
+      good: deltas.trend >= 0,
+      sub: "vs. prior 4 weeks",
+      metric: "revenue",
+    },
+    {
+      title: "Est. contribution · 4 wk",
+      value: usd(current.contribution),
+      delta: dollarsDelta(deltas.contribution),
+      good: deltas.contribution >= 0,
+      sub: "vs. prior 4 weeks",
+      metric: "contribution",
+    },
+    {
+      title: "Operating ratio · 4 wk",
+      value: pct(current.operatingRatio),
+      delta: signed(deltas.operatingRatio, 1, " pts"),
+      good: deltas.operatingRatio <= 0,
+      sub: "vs. prior 4 weeks",
+      metric: "operatingRatio",
+    },
+  ];
+  return (
+    <div className="reveal space-y-4 pb-5" data-demo="business" data-testid="business-performance">
+      <Card className="grid grid-cols-2 overflow-hidden md:grid-cols-4">
+        {cards.map((c, i) => (
+          <button
+            key={c.title}
+            onClick={() => setMetric(c.metric)}
+            title={`Chart ${series[c.metric].name.toLowerCase()}`}
+            className={cn(
+              "group px-3 py-4 text-left transition-colors hover:bg-panel-2 focus-visible:-outline-offset-2 xl:px-5",
+              i !== 0 && "md:border-l md:border-line",
+              i % 2 && "border-l border-line",
+              i >= 2 && "border-t border-line md:border-t-0",
+            )}
+          >
+            <div className="flex items-center justify-between gap-1 text-xs font-medium text-ink-2">
+              {c.title}
+              <ArrowUpRight className="hidden size-3.5 text-muted group-hover:text-accent xl:block" />
+            </div>
+            <div className="mt-1.5 text-[20px] font-semibold tracking-[-.04em] sm:text-[22px] xl:text-[26px]">
+              {c.value}
+            </div>
+            <div className="mt-1 flex flex-wrap gap-x-1.5 text-[11px] text-muted">
+              <span className={cn("font-medium", c.good ? "text-good" : "text-warn")}>{c.delta}</span>
+              <span>{c.sub}</span>
+            </div>
+          </button>
+        ))}
+      </Card>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(295px,1fr)]">
+        <Trend view={view} metric={metric} setMetric={setMetric} />
+        <Concentration view={view} select={setActive} />
+      </div>
+      <Customers view={view} select={setActive} />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-2xl text-xs leading-relaxed text-muted">
+          Sales use delivered miles at contract rates. Contribution is linehaul sales less the operating ledger. Each
+          customer carries a share of daily fleet cost based on loaded and empty miles. Empty-mile cost is included
+          once.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <SystemChip id="mcleod" />
+          <SystemChip id="onprem_sql" />
+          <Button size="sm" onClick={() => openTrace(traceId)}>
+            <FileSearch size={13} />
+            Show inputs
+          </Button>
+        </div>
+      </div>
+      {active && (
+        <CustomerDetail
+          account={active}
+          onClose={() => setActive(undefined)}
+          onSources={() => {
+            setActive(undefined);
+            openTrace(traceId);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Trend({
+  view,
+  metric,
+  setMetric,
+}: {
+  view: BusinessView;
+  metric: Metric;
+  setMetric: (metric: Metric) => void;
+}) {
+  const ratio = metric === "operatingRatio";
+  const sales = metric === "revenue";
+  const { weeks, last } = view;
+  return (
+    <Card className="min-w-0 p-4 xl:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">Weekly results</h2>
+        <div
+          className="inline-flex rounded-lg border border-line bg-panel-2 p-0.5"
+          role="group"
+          aria-label="Financial measure"
+        >
+          {(Object.keys(series) as Metric[]).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === metric}
+              onClick={() => setMetric(id)}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-xs font-medium",
+                metric === id ? "bg-panel text-ink shadow-sm" : "text-muted hover:text-ink",
+              )}
+            >
+              {series[id].title}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-accent" />
+          {series[metric].name}{" "}
+          <b className="font-semibold text-ink">{ratio ? pct(last[metric]) : usd(last[metric])}</b>
+        </span>
+        {sales && (
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-muted" />
+            Operating cost <b className="font-semibold text-ink">{usd(last.cost)}</b>
+          </span>
+        )}
+        {ratio && <span>Operating cost ÷ sales · Break-even at 100%</span>}
+        <span className="ml-auto">Week ending {last.label}</span>
+      </div>
+      <div className="mt-4 h-[195px] min-w-0">
+        <ResponsiveContainer>
+          <ComposedChart data={weeks} margin={{ left: -4, right: 10, top: 5, bottom: 0 }}>
+            <defs>
+              <linearGradient id="business-area" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.17} />
+                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} stroke="var(--grid)" />
+            <XAxis
+              dataKey="label"
+              tick={axis}
+              minTickGap={15}
+              interval="preserveStartEnd"
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+            />
+            <YAxis
+              width={68}
+              domain={["auto", "auto"]}
+              tick={axis}
+              tickLine={false}
+              axisLine={false}
+              tickFormatter={(v) => (ratio ? pct(Number(v), 0) : shortDollars.format(Number(v)))}
+            />
+            <Tooltip
+              contentStyle={{ background: "var(--panel)", borderColor: "var(--line)", borderRadius: 10, fontSize: 12 }}
+              itemStyle={{ color: "var(--ink)" }}
+              formatter={(v) => (ratio ? pct(Number(v)) : usd(Number(v)))}
+              labelFormatter={(l) => `Week ending ${l}`}
+            />
+            {ratio && <ReferenceLine y={100} stroke="var(--muted)" strokeDasharray="4 4" ifOverflow="extendDomain" />}
+            <Area
+              key={metric}
+              dataKey={metric}
+              name={series[metric].name}
+              type="monotone"
+              fill="url(#business-area)"
+              fillOpacity={1}
+              stroke="var(--accent)"
+              strokeWidth={2.5}
+              dot={{ r: 2.75, strokeWidth: 1.5, stroke: "var(--panel)", fill: "var(--accent)" }}
+              activeDot={{ r: 5 }}
+              isAnimationActive={false}
+            />
+            {sales && (
+              <Line
+                dataKey="cost"
+                type="monotone"
+                name="Operating cost"
+                stroke="var(--muted)"
+                strokeWidth={1.75}
+                dot={false}
+                strokeDasharray="5 3"
+                isAnimationActive={false}
+              />
+            )}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="mt-1 flex flex-wrap justify-between gap-1 text-xs text-muted">
+        <span>12 weeks · {num(last.loads)} loads in the latest week</span>
+        <Link className={link} href="/directors/finance">
+          Cost breakdown <ArrowUpRight size={13} />
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+function Concentration({ view, select }: { view: BusinessView; select: (account: Account) => void }) {
+  const colors = ["var(--accent)", "var(--s3)", "var(--s4)"];
+  const top = view.customers.slice(0, 3);
+  return (
+    <Card className="flex min-w-0 flex-col p-4 xl:p-5">
+      <h2 className="text-base font-semibold">Customer concentration</h2>
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
+        <strong className="text-[26px] font-semibold tracking-[-.04em] text-ink">{pct(view.topShare)}</strong>
+        of sales from the top three
+      </p>
+      <div className="my-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+        {top.map((a, i) => (
+          <span key={a.id} style={{ width: `${a.share}%`, background: colors[i] }} />
+        ))}
+        <span className="bg-line" style={{ width: `${view.otherShare}%` }} />
+      </div>
+      <div className="flex-1 divide-y divide-line">
+        {top.map((a, i) => (
+          <button
+            key={a.id}
+            onClick={() => select(a)}
+            className="group flex w-full items-center gap-2 py-2.5 text-left text-xs hover:text-accent"
+          >
+            <span className="size-2 shrink-0 rounded-full" style={{ background: colors[i] }} />
+            <span className="flex-1 truncate font-medium">{a.name}</span>
+            <span>{pct(a.share)}</span>
+            <ChevronRight className="size-3.5 text-muted transition-transform group-hover:translate-x-0.5" />
+          </button>
+        ))}
+        <div className="flex items-center justify-between gap-2 py-2.5 pr-5 text-xs text-muted">
+          <span>Other customers</span>
+          <span>{pct(view.otherShare)}</span>
+        </div>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+        {windowLabel}
+        <Link className={link} href="/directors/pricing">
+          Model rates <ArrowRight size={13} />
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+function Customers({ view, select }: { view: BusinessView; select: (account: Account) => void }) {
+  const [query, setQuery] = useState("");
+  const [order, setOrder] = useState("sales");
+  const [tier, setTier] = useState("");
+  const rows = view.customers
+    .filter((c) => (!tier || c.tier === tier) && c.name.toLowerCase().includes(query.toLowerCase().trim()))
+    .sort((a, b) =>
+      order === "margin"
+        ? a.margin - b.margin
+        : order === "empty"
+          ? b.emptyCost - a.emptyCost
+          : order === "service"
+            ? a.service - b.service
+            : b.revenue - a.revenue,
+    );
+  const field = "h-8 rounded-lg border border-line-strong bg-panel px-2 text-xs text-ink-2";
+  return (
+    <Card className="min-w-0 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 xl:px-5">
+        <div>
+          <h2 className="text-base font-semibold">Customer profitability</h2>
+          <p className="mt-0.5 text-xs text-muted">
+            {windowLabel} · {rows.length} customers · Choose one for its weekly results and lanes.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label className="flex min-w-0 flex-1 basis-full items-center gap-1.5 rounded-lg border border-line-strong sm:basis-auto px-2.5">
+            <Search className="size-3.5 text-muted" />
+            <input
+              className="h-8 min-w-0 flex-1 text-xs sm:w-40"
+              type="search"
+              placeholder="Find a customer"
+              aria-label="Find a customer"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <select className={field} aria-label="Customer tier" value={tier} onChange={(e) => setTier(e.target.value)}>
+            <option value="">All tiers</option>
+            <option value="premium">Premium</option>
+            <option value="standard">Standard</option>
+          </select>
+          <select
+            className={field}
+            aria-label="Sort customers"
+            value={order}
+            onChange={(e) => setOrder(e.target.value)}
+          >
+            <option value="sales">Highest sales</option>
+            <option value="margin">Lowest margin</option>
+            <option value="empty">Highest empty cost</option>
+            <option value="service">Lowest on-time rate</option>
+          </select>
+        </div>
+      </div>
+      <div className="max-h-[446px] overflow-auto">
+        <table className="w-full text-right text-[13px] whitespace-nowrap">
+          <thead className="sticky top-0 z-10 bg-panel-2 text-xs text-muted">
+            <tr className="[&>th]:border-y [&>th]:border-line [&>th]:px-3 [&>th]:py-2.5 [&>th]:font-medium">
+              <th className="pl-5! text-left">Customer</th>
+              <th>Loads</th>
+              <th>On time</th>
+              <th>Sales</th>
+              <th>Empty cost</th>
+              <th>Est. contribution</th>
+              <th>Margin</th>
+              <th aria-label="Customer details" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((a) => (
+              <tr
+                key={a.id}
+                className="group cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-panel-2 [&>td]:px-3 [&>td]:py-2.5"
+                onClick={() => select(a)}
+              >
+                <td className="pl-5! text-left">
+                  <button className="font-medium group-hover:text-accent">{a.name}</button>
+                  <span className="ml-2 hidden text-[11px] text-muted capitalize xl:inline">{a.tier}</span>
+                </td>
+                <td>{num(a.loads)}</td>
+                <td>{pct(a.service)}</td>
+                <td className="font-medium">{usd(a.revenue)}</td>
+                <td>{usd(a.emptyCost)}</td>
+                <td>{usd(a.contribution)}</td>
+                <td className={cn("font-semibold", a.margin < 0 ? "text-bad" : "text-ink")}>{pct(a.margin)}</td>
+                <td className="pr-5!">
+                  <ChevronRight className="size-4 text-muted transition-transform group-hover:translate-x-0.5" />
+                </td>
+              </tr>
+            ))}
+            {!rows.length && (
+              <tr>
+                <td colSpan={8} className="p-8 text-center text-muted">
+                  No customers found.{" "}
+                  <button
+                    className={link}
+                    onClick={() => {
+                      setQuery("");
+                      setTier("");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-panel-2 px-5 py-3 text-xs text-muted">
+        <span>
+          Fleet empty-mile cost <b className="font-semibold text-ink">{usd(view.current.emptyCost)}</b> · Four weeks
+        </span>
+        {view.largestEmpty && (
+          <button className={link} onClick={() => select(view.largestEmpty)}>
+            Largest share · {view.largestEmpty.name} <ArrowUpRight size={13} />
+          </button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function CustomerDetail({
+  account: a,
+  onClose,
+  onSources,
+}: {
+  account: Account;
+  onClose: () => void;
+  onSources: () => void;
+}) {
+  const peak = Math.max(1, ...a.weekly.map((w) => w.revenue));
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => !open && onClose()}
+      width="max-w-2xl"
+      title={a.name}
+      testId="customer-detail"
+      description={`${a.tier === "premium" ? "Premium" : "Standard"} · ${windowLabel} · ${pct(a.share)} of fleet revenue`}
+    >
+      <div className="space-y-5 p-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            ["Loads", num(a.loads)],
+            ["On time", pct(a.service)],
+            ["Empty miles", num(a.emptyMiles)],
+            ["Margin", pct(a.margin)],
+          ].map(([title, value]) => (
+            <div key={title}>
+              <p className={label}>{title}</p>
+              <p className="mt-1 text-xl font-semibold tracking-tight">{value}</p>
+            </div>
+          ))}
+        </div>
+        <dl className="divide-y divide-line rounded-lg border border-line bg-panel-2 px-4 text-[13px]">
+          <div className="flex justify-between py-2.5">
+            <dt>Linehaul sales</dt>
+            <dd>{usd(a.revenue)}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-x-3 py-2.5">
+            <dt>Allocated operating cost</dt>
+            <dd>−{usd(a.cost)}</dd>
+            <p className="mt-1 w-full text-xs text-muted">
+              Includes {usd(a.emptyCost)} on empty miles · {pct(a.deadhead)} deadhead
+            </p>
+          </div>
+          <div className="flex justify-between py-2.5 font-semibold">
+            <dt>Estimated contribution</dt>
+            <dd>{usd(a.contribution)}</dd>
+          </div>
+        </dl>
+        <section>
+          <h3 className="mb-3 text-sm font-semibold">Weekly sales and service</h3>
+          <div className="grid grid-cols-[3rem_1fr_auto_auto] items-center gap-x-3 gap-y-2 text-right text-xs">
+            <span className="text-left text-muted">Ending</span>
+            <span className="text-muted">Sales</span>
+            <span className="text-muted">Loads</span>
+            <span className="text-muted">On time</span>
+            {a.weekly.map((w) => (
+              <div className="contents" key={w.label}>
+                <span className="text-left">{w.label}</span>
+                <div className="flex items-center justify-end gap-2">
+                  <div className="hidden h-2 flex-1 overflow-hidden rounded-full bg-line sm:block">
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${(100 * w.revenue) / peak}%` }} />
+                  </div>
+                  <span className="w-[74px] font-medium">{usd(w.revenue)}</span>
+                </div>
+                <span>{num(w.loads)}</span>
+                <span>{w.loads ? pct(w.service) : "—"}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section>
+          <h3 className="mb-3 text-sm font-semibold">Contract lanes · {a.lanes.length}</h3>
+          <div className="overflow-auto rounded-lg border border-line">
+            <table className="w-full text-right text-xs whitespace-nowrap">
+              <thead className="bg-panel-2 text-muted">
+                <tr className="[&>th]:px-2.5 [&>th]:py-2 [&>th]:font-medium">
+                  <th className="text-left">Lane</th>
+                  <th>Loads</th>
+                  <th>On time</th>
+                  <th>Sales</th>
+                  <th>Empty cost</th>
+                  <th>Margin</th>
+                </tr>
+              </thead>
+              <tbody>
+                {a.lanes.map((l) => (
+                  <tr key={l.lane} className="border-t border-line [&>td]:px-2.5 [&>td]:py-2">
+                    <td className="text-left font-medium">{l.lane}</td>
+                    <td>{num(l.loads)}</td>
+                    <td>{pct(l.service)}</td>
+                    <td>{usd(l.revenue)}</td>
+                    <td>{usd(l.emptyCost)}</td>
+                    <td>{pct(l.margin)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button className={link} onClick={onSources}>
+            <FileSearch size={13} />
+            Show inputs
+          </button>
+          <Link className={link} href="/directors/pricing">
+            Compare contract rates <ArrowUpRight size={13} />
+          </Link>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

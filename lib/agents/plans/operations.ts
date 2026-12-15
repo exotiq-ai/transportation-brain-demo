@@ -1,6 +1,7 @@
 import { config } from "@/lib/config";
 import { cents, list, num, pct, usdRound } from "@/lib/format";
 import { emptyMileCost, sum } from "@/lib/kpi";
+import { capacityScenario } from "@/lib/kpi/dispatch";
 import { capacityView, fleetWorkforce, hubBreakdown, weeklySeries } from "@/lib/kpi/derive";
 import { useApprovalsStore } from "@/lib/store/approvals";
 import type { AvailabilityRow, DemandRow, LaneSummaryRow, LoadRow, ScheduleChangeRow, VehiclePosition } from "@/lib/tools/catalog";
@@ -40,7 +41,7 @@ export const truckPlan = (unit: string): Plan => async (ctx) => {
   return {
     answer,
     reasoning: "Looked up the unit's last ping in the telematics system, then matched the unit to its current load in the TMS. The ETA is that load's scheduled delivery time.",
-    links: [{ label: "Open fleet snapshot", href: `/directors/operations?unit=${unit}#fleet` }],
+    links: [{ label: "Track on map", href: `/fleet?unit=${unit}` }, { label: "Open fleet snapshot", href: `/directors/operations?unit=${unit}#fleet` }],
     facts: { unit, location: v.location, loadId: load?.id },
   };
 };
@@ -123,19 +124,20 @@ export const workforcePlan: Plan = async (ctx) => {
   const wo = await ctx.call<{ workOrders: WorkOrder[] }>("tmt.getWorkOrders", { hubId: w.hubId, outOfServiceOnly: true });
   const shop = wo.data?.workOrders ?? [];
   const back = shop.map((s) => `${s.unit} (${s.type.toLowerCase()}, back ${s.expectedBackAt ? formatDate(s.expectedBackAt) : "unknown"})`);
-  const withTrucks = ((w.capacityLoads + w.trucksInShop * w.loadsPerDriver) / w.demandLoads) * 100;
-  const donor = [...next].filter((v) => v.hubId !== w.hubId).sort((x, y) => y.pct - x.pct)[0];
-  const driversNeeded = Math.ceil(w.gapLoads / w.loadsPerDriver);
+  const scenario = capacityScenario(next, w, shop);
   const answer =
     `Not at every hub. Next week (week of ${weekOf}) the fleet projects to **${pct(fleet)}**, and **${w.hub}** to **${pct(w.pct)}** against the ${target}% target.\n` +
     `- ${w.hub}: capacity for ${num(w.capacityLoads)} loads against ${num(w.demandLoads)} contracted. That is ${num(w.gapLoads)} loads short of ${target}%.\n` +
     `- Why: ${w.timeOff} drivers on time off, ${w.trucksInShop} trucks in the shop, and ${w.hosLimited} drivers limited by hours of service.\n` +
     (back.length ? `- In the shop: ${list(back)}.\n` : "") +
-    `- To close it with no new hires: getting the ${w.trucksInShop} trucks back by Monday takes ${w.hub} to ${pct(withTrucks)}. Or cover ${driversNeeded} driver${driversNeeded === 1 ? "" : "s"} from ${donor.hub}, which has the most room at ${pct(donor.pct)}.`;
+    `- Other hubs can spare **${scenario.available} loads** without dropping below ${target}%. ` +
+    (scenario.balanced
+      ? `Moving ${scenario.incoming} slots and getting ${scenario.selection.units.length} trucks cleared by Monday would bring ${w.hub} to **${pct(scenario.projected)}** without hiring. Confirm release dates with the shop first.`
+      : `Review dispatch options and shop availability before promising additional work.`);
   return {
     answer,
     reasoning: `Divided available driver capacity by contracted demand for each hub and week. ${w.hub} is the only hub under ${target}% next week. I then checked the maintenance system for trucks out of service there, since each one sidelines a driver.`,
-    links: [{ label: "Operations: Workforce 105", href: "/directors/operations?tab=workforce#kpis" }],
+    links: [{ label: "Open Workforce 105 planner", href: "/directors/operations?tab=workforce#kpis" }],
     facts: { fleet, hub: w.hub, hubPct: w.pct, timeOff: w.timeOff, trucksInShop: w.trucksInShop, hosLimited: w.hosLimited, gapLoads: w.gapLoads, weekOf },
   };
 };

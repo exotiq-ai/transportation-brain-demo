@@ -81,12 +81,12 @@ export async function loadDashboard(role: Role): Promise<Dashboard> {
   const tiles: KpiTileData[] = [
     { id: "deadhead", label: "Deadhead", display: pct(now.deadhead), target: `Target ${pct(k.deadhead.target)}`, delta: `${signed(now.deadhead - prev.deadhead, 1, " pts")} vs. last week`,
       deltaGood: now.deadhead <= prev.deadhead, series: last8(series.map((s) => s.deadhead)), status: kpiStatus("deadhead", now.deadhead), sub: `${worstHub.hub} ${pct(worstHub.deadhead)}`, href: "/directors/operations?tab=deadhead#kpis", period: "Last 7 days" },
-    { id: "costPerMile", label: "Cost per mile", display: `$${cur.cpm.toFixed(2)}`, target: `Baseline $${k.costPerMile.baseline.toFixed(2)}`, delta: `${cpmNow - cpmPrev >= 0 ? "+" : "-"}$${Math.abs(cpmNow - cpmPrev).toFixed(2)} vs. last week`,
+    { id: "costPerMile", label: "Cost per mile", display: `$${cur.cpm.toFixed(2)}`, target: `Baseline $${k.costPerMile.baseline.toFixed(2)}`, delta: Math.abs(cpmNow - cpmPrev) < 0.005 ? "Flat vs. last week" : `${cpmNow - cpmPrev >= 0 ? "+" : "-"}$${Math.abs(cpmNow - cpmPrev).toFixed(2)} vs. last week`,
       deltaGood: cpmNow <= cpmPrev, series: last8(weeklyCpm), status: kpiStatus("costPerMile", cur.cpm), sub: `Last month $${last.cpm.toFixed(2)}`, href: "/directors/operations?tab=cost#kpis", period: "Month to date" },
     { id: "workforce105", label: "Workforce 105", display: pct(wfSeries[7]), target: `Target ${k.workforce105.target}%`, delta: `${signed(wfSeries[7] - wfSeries[6], 1, " pts")} vs. this week`,
       deltaGood: wfSeries[7] >= wfSeries[6], series: wfSeries, status: kpiStatus("workforce105", wfSeries[7]), sub: lowest ? `Lowest: ${lowest.hub} ${pct(lowest.pct)}` : undefined, href: "/directors/operations?tab=workforce#kpis", period: "Next week" },
     { id: "rateIndex", label: "Rate index", display: ri.toFixed(1), target: `Target ${k.rateIndex.target}+`, delta: `${signed(ri - riSeries[riSeries.length - 2], 1, " pts")} vs. last week`,
-      deltaGood: ri >= riSeries[riSeries.length - 2], series: last8(riSeries), status: kpiStatus("rateIndex", ri), sub: `${lanes.filter((l) => l.underpriced).length} premium lanes under market`, href: "/directors/operations#lanes", period: "Fleet vs. market" },
+      deltaGood: ri >= riSeries[riSeries.length - 2], series: last8(riSeries), status: kpiStatus("rateIndex", ri), sub: `${lanes.filter((l) => l.underpriced).length} premium lanes under market`, href: role === "ceo" ? "/directors/pricing" : "/directors/operations#lanes", period: "Fleet vs. market" },
     { id: "onTime", label: "On-time delivery", display: pct(now.onTime), target: `Target ${pct(k.onTime.target)}`, delta: `${signed(now.onTime - prev.onTime, 1, " pts")} vs. last week`,
       deltaGood: now.onTime >= prev.onTime, series: last8(series.map((s) => s.onTime)), status: kpiStatus("onTime", now.onTime), href: "/directors/operations?tab=ontime#kpis", period: "Last 7 days" },
   ];

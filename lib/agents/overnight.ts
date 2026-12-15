@@ -86,7 +86,7 @@ export async function runOvernight(): Promise<Brain> {
   exceptions.sort((x, y) => order.indexOf(x.severity) - order.indexOf(y.severity) || x.rank - y.rank).forEach((e, i) => { e.rank = i + 1; });
 
   const missing: MissingDataRequest[] = [
-    { id: "MD-1", agentId: "tire_program", directorSlug: "maintenance", text: tire.result.answer, ask: "Nothing to do. This clears when the upgrade lands.", systems: ["tmt"], traceId: tire.trace.id },
+    { id: "MD-1", agentId: "tire_program", directorSlug: "maintenance", text: tire.result.answer, ask: "Confirm historical access after the TMT upgrade.", systems: ["tmt"], traceId: tire.trace.id },
     { id: "MD-2", agentId: "ontime_tracker", directorSlug: "operations", text: detention.result.answer, ask: "Tell me who records detention, or where it lives.", systems: ["mcleod"], traceId: detention.trace.id },
     { id: "MD-3", agentId: "lane_profitability", directorSlug: "pricing", text: argus.result.answer, ask: "Decide whether Argus TPS should be connected.", systems: ["argus"], traceId: argus.trace.id },
   ];
@@ -98,7 +98,7 @@ export async function runOvernight(): Promise<Brain> {
     ...(w.hub ? [{ directorSlug: "operations", trace: work.trace, text: `${w.hub} projects to ${pct(w.hubPct ?? 0)} of demand next week, short of Workforce 105, with ${w.timeOff} drivers on time off and ${w.trucksInShop} trucks in the shop.` }] : []),
     { directorSlug: "finance", trace: cost.trace, text: `Cost per mile is $${c.cpm.toFixed(2)} month to date against the $${k.costPerMile.baseline.toFixed(2)} baseline. ${c.topCategory} is the main driver, with diesel up to $${c.dieselNow.toFixed(2)} a gallon.` },
     ...(p.count ? [{ directorSlug: "pricing", trace: price.trace, text: `${p.count} lanes run above ${k.premiumLane.minOnTime}% on time but are priced under ${k.premiumLane.maxRateIndex}% of market. Repricing them is worth about ${usdRound(p.total)} a year.` }] : []),
-    { directorSlug: "finance", trace: ff.flagged ? fuel.trace : undefined, text: `${ff.flagged ? "One fuel card is worth a look. " : ""}${pendingCount} decisions are waiting for you below.` },
+    { directorSlug: "finance", trace: ff.flagged ? fuel.trace : undefined, text: `${ff.flagged ? "One fuel card is worth a look. " : ""}${pendingCount} decisions were pending at briefing time.` },
   ];
   const briefId = "trace_brief";
   const briefTrace: Trace = {
@@ -112,6 +112,6 @@ export async function runOvernight(): Promise<Brain> {
   audit.putTrace(briefTrace);
   audit.add({ at: briefTrace.at, actor: config.ceoAgent.id, role: "ceo", action: "Agent run: Morning brief", result: "answered", traceId: briefId, session: false, detail: `${briefTrace.calls.length} tool calls behind ${parts.length} sentences` });
 
-  return { ready: true, exceptions, brief: { sentences: parts.map(({ text, directorSlug }) => ({ text, directorSlug })), traceId: briefId }, missing };
+  return { ready: true, exceptions, brief: { lostBackhauls: d.lanes.length, sentences: parts.map(({ text, directorSlug }) => ({ text, directorSlug })), traceId: briefId }, missing };
 }
 export type { LoadRow };

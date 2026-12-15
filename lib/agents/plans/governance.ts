@@ -20,6 +20,11 @@ export const manifestPlan = (loadId: string): Plan => async (ctx) => {
   if (m.status === "accepted") {
     return { answer: `Nothing to file. The eManifest for load **${loadId}** (${m.lane}, unit ${m.unit}) is ${statusText[m.status]}.`, reasoning: "Read the manifest status in the customs system. It is already accepted, so no filing is needed." };
   }
+  if (m.status === "not_started") {
+    return { answer: `No draft exists for **${loadId}**. Ask the customs desk to prepare it first. Nothing was filed or queued.`, reasoning: "BorderConnect returned a record without a filing draft." };
+  }
+  const decided = useApprovalsStore.getState().approvals.find(a=>a.toolId==="borderconnect.submitManifest" && a.status==="approved" && (a.args as {loadId?:string}).loadId===loadId);
+  if (decided) return { answer: `**${loadId}** already has a recorded approval. Nothing was filed, and I did not create another request.`, reasoning:"Matched the draft to the existing simulation decision." };
   const existing = useApprovalsStore.getState().approvals.find((a) => a.toolId === "borderconnect.submitManifest" && a.status === "pending" && (a.args as { loadId?: string })?.loadId === loadId);
   let approvalId = existing?.id;
   if (!existing) {
@@ -28,9 +33,14 @@ export const manifestPlan = (loadId: string): Plan => async (ctx) => {
     });
     approvalId = r.approvalId;
   }
+  if (ctx.role !== "ceo") return {
+    answer: `**${loadId}** has a draft at ${m.crossing}. ${existing ? "The request is already with the CEO." : "I queued it for the CEO to review."} Nothing was filed.`,
+    reasoning: "Matched the draft to the approval queue. Operations can request a review. Only the CEO can approve a customs filing.",
+    links:[{ label:"Track cross-border units", href:"/fleet?status=border" }],
+  };
   return {
     answer:
-      `**I did not file it.** A customs filing cannot be pulled back once it is sent, so it always goes to a person first.\n` +
+      `**I did not file it.** This customs action requires human review.\n` +
       `- Load **${loadId}**: ${m.lane}, unit ${m.unit}, for ${m.customer}. The manifest is ${statusText[m.status]}.\n` +
       (existing ? `- A filing request for this load is already waiting in approvals as **${approvalId}**. I did not create a second one.` : `- I drafted the filing request and put it in approvals as **${approvalId}**. It is marked high risk.`) +
       `\nNothing was sent to the customs system.`,
@@ -54,7 +64,7 @@ export const crossBorderWatchPlan = (seededLoadId: string): Plan => async (ctx) 
   const notStarted = all.filter((x) => x.status === "not_started").length;
   return {
     answer: `${all.length} cross-border loads are on the road. ${all.length - drafted - notStarted} manifests are accepted, ${drafted} are drafted and waiting, and ${notStarted} are not started.${m ? ` I queued the filing for ${m.loadId} for approval. I did not file it.` : ""}`,
-    reasoning: "Read manifest status for every cross-border load on the road. One had a complete draft, so I asked for approval to file it. Filing is never automatic.",
+    reasoning: "Read manifest status for every cross-border load on the road. I chose one completed draft for approval. Filing is never automatic.",
     links: [{ label: "Open approvals", href: "/approvals" }],
     facts: { total: all.length, drafted, notStarted, loadId: m?.loadId },
   };

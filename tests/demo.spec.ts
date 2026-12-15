@@ -12,7 +12,7 @@ async function enter(page: Page) {
   await expect(page.getByTestId("kpi-deadhead-value")).toHaveText("5.4%");
 }
 const next = (page: Page) => page.getByTestId("demo-next").click();
-const answered = (page: Page) => page.locator('[data-testid=brain-message][data-status=done]');
+const answered = (page: Page) => page.locator("[data-testid=brain-message][data-status=done]");
 
 test("the guided demo runs start to finish, and reset restores the seeded state", async ({ page }) => {
   await enter(page);
@@ -25,7 +25,21 @@ test("the guided demo runs start to finish, and reset restores the seeded state"
   // 2. KPI row
   await next(page);
   await expect(page.getByTestId("kpi-row").locator("a")).toHaveCount(5);
-  // 3. Deadhead exception, explained
+  await next(page);
+  await expect(page.getByTestId("business-performance")).toBeVisible();
+  await next(page);
+  await expect(page.getByTestId("unit-detail")).toContainText("4417");
+  await expect(page.getByTestId("fleet-map")).toBeVisible();
+  await page.getByRole("button", { name: "Restore snapshot" }).click();
+  const position = page.getByTestId("map-position");
+  await expect(position).toHaveText("near Charleston, WV");
+  const clock = page.getByRole("slider", { name: "Minutes relative to dispatch snapshot" });
+  await clock.press("End");
+  await expect(position).not.toHaveText("near Charleston, WV");
+  await expect(page.getByTestId("unit-detail")).toContainText("Projection");
+  await page.getByRole("button", { name: "Restore snapshot" }).click();
+  await expect(position).toHaveText("near Charleston, WV");
+  // Deadhead exception, explained
   await next(page);
   const drawer = page.getByTestId("trace-drawer");
   await expect(drawer).toBeVisible();
@@ -33,27 +47,36 @@ test("the guided demo runs start to finish, and reset restores the seeded state"
   expect(await calls.count()).toBeGreaterThan(3);
   await expect(calls.first().getByTestId("sim-tag")).toBeVisible();
   expect(await drawer.getByTestId("sim-tag").count()).toBeGreaterThan(await calls.count());
-  // 4. Operations Director: same number, computed by the same function
+  // Operations Director: same number, computed by the same function
   await next(page);
   await expect(page).toHaveURL(/\/directors\/operations/);
   await expect(drawer).toBeHidden();
   await expect(page.getByTestId("ops-deadhead-value")).toHaveText("5.4%");
-  // 5. Ask: underpriced lanes
+  await next(page);
+  await expect(page.getByTestId("workforce-gap")).toContainText("Columbus");
+  await page.getByTestId("balance-plan").click();
+  await expect(page.getByTestId("coverage-projection")).toHaveText("105.1%");
+  // Ask: underpriced lanes
   await next(page);
   await expect(page).toHaveURL(/\/ask/);
   await expect(answered(page)).toHaveCount(1, { timeout: 30_000 });
   await expect(answered(page)).toContainText("6 lanes");
   await expect(answered(page).locator("tbody tr")).toHaveCount(6);
-  // 6. Approvals
+  await next(page);
+  await expect(page.getByTestId("pricing-scenario")).toBeVisible();
+  await next(page);
+  await expect(page.locator("#manifest-detail")).toContainText("L-20417");
+  // Approvals
   await next(page);
   await expect(page).toHaveURL(/\/approvals/);
   await expect(page.getByTestId("approvals-pending").locator("> li")).toHaveCount(4);
-  // 7. Same brain, different role
+  // Same brain, different role
   await next(page);
   await expect(page.getByTestId("role-switcher")).toHaveValue("vp_operations");
   await expect(page.getByTestId("denied-card")).toBeVisible({ timeout: 30_000 });
+  await expect(answered(page)).toHaveCount(1);
   await expect(page.getByTestId("nav-audit")).toHaveCount(0);
-  // 8. System Map after January
+  // System Map after January
   await next(page);
   await expect(page).toHaveURL(/\/systems/);
   await expect(page.getByTestId("role-switcher")).toHaveValue("ceo");
@@ -61,11 +84,14 @@ test("the guided demo runs start to finish, and reset restores the seeded state"
   await expect(page.getByTestId("node-mcleod")).not.toContainText("Upgrade in January");
   await expect(page.getByTestId("node-argus")).toContainText("Requested");
   await expect(page.getByTestId("node-argus")).not.toContainText("Connected");
-  // 9. Missing data
+  // Missing data
   await next(page);
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("missing-data").locator("> li")).toHaveCount(3);
-  await expect(page.getByTestId("demo-step")).toHaveText("9");
+  await expect(page.getByTestId("demo-step")).toHaveText("14");
+  await next(page);
+  await expect(page.getByTestId("review-download")).toBeEnabled();
+  await expect(page.getByTestId("demo-step")).toHaveText("15");
   await next(page); // End demo
   await expect(page.getByTestId("demo-panel")).toHaveCount(0);
 
@@ -88,17 +114,35 @@ test("the guided demo runs start to finish, and reset restores the seeded state"
 test("honesty, consistency, roles, and the fallback", async ({ page }) => {
   await enter(page);
   // Banner on every route, and no images (so no logos) anywhere.
-  for (const path of ["/", "/directors", "/directors/operations", "/directors/pricing", "/directors/finance", "/systems", "/approvals", "/audit", "/ask", "/debug", "/gate"]) {
+  for (const path of [
+    "/",
+    "/directors",
+    "/directors/operations",
+    "/directors/pricing",
+    "/directors/finance",
+    "/directors/maintenance",
+    "/directors/safety",
+    "/directors/crossborder",
+    "/fleet",
+    "/review",
+    "/systems",
+    "/approvals",
+    "/audit",
+    "/ask",
+    "/debug",
+    "/gate",
+  ]) {
     await page.goto(path);
     await expect(page.getByTestId("simulated-banner")).toBeVisible();
     await expect(page.locator("img")).toHaveCount(0);
   }
   await page.goto("/directors/pricing");
-  await expect(page.getByTestId("preview-ribbon")).toHaveText("Preview. Built out after Operations.");
+  await expect(page.getByTestId("pricing-scenario")).toBeVisible();
 
   // Requested systems are never shown as connected. Clicking a node opens its panel.
   await page.goto("/systems");
-  for (const id of ["argus", "ryder", "cargado", "hotelengine"]) await expect(page.getByTestId(`node-${id}`)).not.toContainText("Connected");
+  for (const id of ["argus", "ryder", "cargado", "hotelengine"])
+    await expect(page.getByTestId(`node-${id}`)).not.toContainText("Connected");
   await expect(page.getByTestId("node-mcleod")).toContainText("Upgrade in January");
   await page.getByTestId("node-borderconnect").click();
   await expect(page.getByTestId("system-panel")).toContainText("Destructive API");
@@ -153,8 +197,35 @@ test("usable at 1024 pixels wide", async ({ page }) => {
   for (const path of ["/", "/directors/operations", "/approvals", "/systems"]) {
     await page.goto(path);
     await expect(page.getByTestId("simulated-banner")).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
     expect(overflow).toBeLessThanOrEqual(0);
   }
   await expect(page.getByTestId("demo-start")).toBeVisible();
+});
+
+test("fleet wall opens a delayed load, check-in requires approval and role change hides the CEO view", async ({
+  page,
+}) => {
+  await enter(page);
+  await page.getByRole("link", { name: "Open map" }).click();
+  await page.getByRole("button", { name: "Wall mode" }).click();
+  const wall = page.getByTestId("fleet-wall");
+  await wall.getByRole("button", { name: "Pause stories" }).click();
+  await wall.getByRole("button", { name: "Next story" }).click();
+  await wall.getByRole("button", { name: /Inspect unit/ }).click();
+  await expect(wall).toHaveCount(0);
+  await page.getByTestId("draft-check").click();
+  await page.getByRole("button", { name: "Queue for approval" }).click();
+  await page.getByRole("link", { name: /APR-105/ }).click();
+  const approval = page.getByTestId("approval-APR-105");
+  await approval.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(approval).toContainText("Approved by CEO");
+  await page.getByTestId("nav-home").click();
+  await page.getByRole("link", { name: "Business", exact: true }).click();
+  await expect(page.getByTestId("business-performance")).toBeVisible();
+  await page.getByTestId("role-switcher").selectOption("vp_operations");
+  await expect(page.getByTestId("business-performance")).toHaveCount(0);
+  await expect(page.getByTestId("kpi-row").locator("a")).toHaveCount(4);
 });

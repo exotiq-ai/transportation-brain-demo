@@ -15,6 +15,7 @@ export function useData<T>(key: string, loader: (role: Role) => Promise<T>): { d
   useEffect(() => {
     if (!ready) return;
     let live = true;
+    for (const key of cache.keys()) if (!key.startsWith(epoch + ":")) cache.delete(key);
     let p = cache.get(k) as Promise<T> | undefined;
     if (!p) { p = loader(role); cache.set(k, p); }
     p.then((data) => live && setState({ k, data })).catch((error: Error) => live && setState({ k, error }));

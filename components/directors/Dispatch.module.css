@@ -1,0 +1,52 @@
+/* Keep slider handles legible in the boardroom and when the plan is locked. */
+.slider {
+  cursor: pointer;
+  width: 100%;
+  height: 16px;
+  min-width: 0;
+  appearance: none;
+  background: linear-gradient(to right, var(--accent) 0 var(--fill), var(--line) var(--fill) 100%) center / 100% 5px no-repeat;
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  background: var(--panel);
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+
+.slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--panel);
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+}
+
+.slider:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes chartEnter {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: reveal 240ms ease-out both; }
+  .bar {
+    transform-origin: left;
+    animation: chartEnter 420ms cubic-bezier(.25,.85,.25,1) backwards;
+  }
+  .slider::-webkit-slider-thumb { transition: transform 150ms; }
+  .slider:enabled:hover::-webkit-slider-thumb { transform: scale(1.17); }
+}
