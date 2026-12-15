@@ -435,6 +435,7 @@ export function FleetMap({
     }
     setPlaying(!playing);
   };
+  const gateway = config.crossings.find((g) => g.id === hover?.gateway);
   const hubName = config.hubs.find((h) => h.id === hover?.hub)?.name;
   return (
     <div
@@ -668,10 +669,10 @@ export function FleetMap({
                 {hover.unit.load?.lane ?? "Returning to " + hover.unit.hub}
               </div>
             </>
-          ) : hover.gateway ? (
+          ) : gateway ? (
             <>
-              {config.crossings.find((g) => g.id === hover.gateway)?.name} ·{" "}
-              {units.filter((u) => u.load?.laneId.endsWith(">" + hover.gateway)).length} loads
+              <div className="font-semibold">{gateway.name} · {units.filter((u) => u.manifest?.crossing === gateway.name).length} loads</div>
+              <div className="mt-1 text-[11px] text-slate-300">To {gateway.partner}, {gateway.country}</div>
             </>
           ) : (
             <>
@@ -682,7 +683,7 @@ export function FleetMap({
       )}
       <div
         className={cn(
-          "map-timeline absolute inset-x-0 bottom-0 flex flex-col gap-2 px-4 pb-3",
+          "map-timeline pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 px-4 pb-3",
           compact ? "bg-gradient-to-t from-[#061324] via-[#0a172abe] to-transparent pt-6" : "pt-2",
         )}
       >
@@ -694,7 +695,7 @@ export function FleetMap({
         >
           {compact && (
             <button
-              className={cn(mapButton, "mr-auto flex h-7 w-auto gap-1.5 px-2 text-[11px] max-md:h-8")}
+              className={cn(mapButton, "pointer-events-auto mr-auto flex h-7 w-auto gap-1.5 px-2 text-[11px] max-md:h-8")}
               aria-label={playing ? "Pause playback" : "Start playback"}
               onClick={play}
             >
@@ -709,7 +710,7 @@ export function FleetMap({
                 setLens("dispatch");
                 command.current("wide");
               }}
-              className="text-white hover:underline"
+              className="pointer-events-auto text-white hover:underline"
             >
               {legend[lens]} ×
             </button>
@@ -736,7 +737,7 @@ export function FleetMap({
             ))}
         </div>
         {!compact && (
-          <div className="map-playback flex items-center gap-3 rounded-xl border border-white/15 bg-[#0c1c2fe8] px-3 py-2.5 shadow-lg backdrop-blur-md">
+          <div className="map-playback pointer-events-auto flex items-center gap-3 rounded-xl border border-white/15 bg-[#0c1c2fe8] px-3 py-2.5 shadow-lg backdrop-blur-md">
             <button
               onClick={play}
               className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-blue-950"

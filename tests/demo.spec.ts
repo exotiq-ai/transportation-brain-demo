@@ -229,3 +229,23 @@ test("fleet wall opens a delayed load, check-in requires approval and role chang
   await expect(page.getByTestId("business-performance")).toHaveCount(0);
   await expect(page.getByTestId("kpi-row").locator("a")).toHaveCount(4);
 });
+
+test("the Laredo label above the playback strip opens its loads and supports switching gateways", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await enter(page);
+  await expect(page.getByTestId("sales-pace")).toContainText("$100.02M");
+  const map = page.getByTestId("fleet-map");
+  await map.getByRole("button", { name: "Pause playback" }).click();
+  const pin = { x: 391, y: 274 };
+  await map.hover({ position: pin });
+  await expect(map).toContainText("Nuevo Laredo");
+  await map.click({ position: pin });
+  const gateway = page.getByRole("combobox", { name: "Border gateway" });
+  await expect(gateway).toHaveValue("mx_a");
+  await expect(page.getByTestId("unit-4134")).toBeVisible();
+  await gateway.selectOption("windsor");
+  await expect(page.getByTestId("unit-4134")).toHaveCount(0);
+  await expect(page.locator('button[data-testid^="unit-"]')).toHaveCount(7);
+  await page.getByRole("link", { name: "Cross-border", exact: true }).click();
+  await expect(page.getByText("Carta Porte", { exact: true }).first()).toBeVisible();
+});
