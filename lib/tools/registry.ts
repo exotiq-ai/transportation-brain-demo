@@ -79,7 +79,7 @@ export async function callTool<I, O>(toolId: string, input: I, ctx: ToolContext)
     const summary = tool.summarize?.(input) ?? { title: tool.label, change: JSON.stringify(input) };
     const approval = useApprovalsStore.getState().add({
       title: ctx.approval?.title ?? summary.title, agentId: ctx.actor, directorSlug: ctx.approval?.directorSlug ?? "operations",
-      toolId, system: tool.system, args: input, change: summary.change,
+      toolId, system: tool.system, args: input, change: summary.change, retainedPct: ctx.approval?.retainedPct,
       rationale: ctx.approval?.rationale ?? "Requested during this session.", risk: ctx.approval?.risk ?? (tool.sensitivity === "restricted" ? "high" : "medium"),
       traceId: ctx.traceId, createdAt: at, seeded: !!ctx.seeded,
     });

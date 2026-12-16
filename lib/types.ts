@@ -33,7 +33,7 @@ export interface Exception {
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "changes_requested";
 export interface Approval {
   id: string; title: string; agentId: string; directorSlug: string; toolId?: string; system?: string;
-  args: unknown; change: string; rationale: string; risk: Severity; traceId?: string;
+  args: unknown; change: string; retainedPct?: number; rationale: string; risk: Severity; traceId?: string;
   status: ApprovalStatus; createdAt: string; decidedBy?: string; decidedAt?: string; seeded: boolean;
 }
 export interface AuditEvent {

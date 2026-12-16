@@ -13,6 +13,7 @@ import { DEMO_NOW, formatDateTime, formatTime } from "@/lib/time";
 import { useData } from "@/lib/useData";
 import { cn } from "@/lib/utils";
 import { FleetMap } from "./FleetMap";
+import { AssetReference } from "./AssetReference";
 
 interface Scene {
   kicker: string;
@@ -123,6 +124,7 @@ export function Wall({ network, close }: { network: Network; close: () => void }
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [page, setPage] = useState(0);
+  const [preview, setPreview] = useState(false);
   const [rotate, setRotate] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const role = useSession((s) => s.role);
   const { data } = useData("dashboard", loadDashboard);
@@ -135,10 +137,10 @@ export function Wall({ network, close }: { network: Network; close: () => void }
     return () => el.close();
   }, []);
   useEffect(() => {
-    if (!rotate) return;
+    if (!rotate || preview) return;
     const handle = setTimeout(() => setPage((p) => (p + 1) % stops.length), duration);
     return () => clearTimeout(handle);
-  }, [rotate, page, stops.length]);
+  }, [rotate, preview, page, stops.length]);
   const go = (url: string) => {
     close();
     router.push(url);
@@ -213,6 +215,7 @@ export function Wall({ network, close }: { network: Network; close: () => void }
           </button>
         </div>
         <div key={slide.title} className="reveal px-5 pt-2 pb-5">
+          {slide.unit && <AssetReference unit={slide.unit} view="wall" onPreview={setPreview} />}
           <div className="text-xs font-medium text-sky-300">{slide.kicker}</div>
           <h3 className="mt-1 text-[22px] leading-tight font-semibold tracking-tight">{slide.title}</h3>
           <p className="mt-2 text-[13px] leading-relaxed text-slate-300">{slide.line}</p>
@@ -225,7 +228,7 @@ export function Wall({ network, close }: { network: Network; close: () => void }
           </button>
         </div>
         <div className="h-0.5 w-full bg-white/10">
-          {rotate && (
+          {rotate && !preview && (
             <div
               key={page}
               className="h-full origin-left bg-sky-300"

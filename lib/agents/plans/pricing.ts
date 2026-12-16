@@ -76,7 +76,7 @@ export async function queuePrices(role: Role, selected: string[], terms: Pricing
       const request = await ctx.call(write, {
         changes: included.map((l) => ({ laneId: l.laneId, lane: l.lane, currentRate: l.revenuePerMile, proposedRate: l.proposedRate })),
       }, {
-        approval: { directorSlug: "pricing", risk: terms.marketPct > 100 || scenario.delta < 0 ? "high" : "medium", rationale },
+        approval: { directorSlug: "pricing", retainedPct: terms.retainedPct, risk: terms.marketPct > 100 || scenario.delta < 0 ? "high" : "medium", rationale },
       });
       if (!request.approvalId) throw new Error(request.message ?? "Unable to queue rate changes.");
       return {

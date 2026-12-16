@@ -18,6 +18,7 @@ import {
   ScrollText,
   ShieldCheck,
   Search,
+  Settings,
   Sun,
   Truck,
   Users,
@@ -134,6 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { href: "/directors", label: "Directors & agents", Icon: Users, owner: true },
         { href: "/systems", label: t.nav.systems, Icon: Network },
         { href: "/audit", label: t.nav.audit, Icon: ScrollText, owner: true },
+        { href: "/settings", label: "Settings", Icon: Settings },
       ],
     },
   ];

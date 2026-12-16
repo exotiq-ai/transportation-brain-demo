@@ -24,7 +24,7 @@ describe("architecture", () => {
     const importers = files.filter((f) => /from "@\/lib\/data\/world"/.test(readFileSync(f, "utf8"))).map((f) => path.relative(root, f));
     expect(importers).toEqual(["lib/tools/catalog.ts"]);
   });
-  it("ships no image assets, so no third-party logos", () => {
+  it("keeps the portable UI independent of standalone image files", () => {
     const images = [...walk(path.join(root, "public")), ...walk(path.join(root, "app")), ...walk(path.join(root, "components"))].filter((f) => /\.(png|jpe?g|svg|gif|webp|ico)$/i.test(f));
     expect(images).toEqual([]);
   });

@@ -20,8 +20,9 @@ test("the guided demo runs start to finish, and reset restores the seeded state"
 
   // 1. Morning brief
   await expect(page.getByTestId("demo-step")).toHaveText("1");
-  await expect(page.getByTestId("brief-card")).toContainText("5.4%");
-  await expect(page.getByTestId("brief-card")).toContainText("Detroit");
+  await expect(page.getByTestId("brief-card")).toContainText("2 decisions for you");
+  await expect(page.getByTestId("brief-card")).toContainText("L-20400");
+  await expect(page.getByTestId("brief-card")).toContainText("86.9%");
   // 2. KPI row
   await next(page);
   await expect(page.getByTestId("kpi-row").locator("a")).toHaveCount(5);
@@ -84,9 +85,9 @@ test("the guided demo runs start to finish, and reset restores the seeded state"
   await expect(page.getByTestId("node-mcleod")).not.toContainText("Upgrade in January");
   await expect(page.getByTestId("node-argus")).toContainText("Requested");
   await expect(page.getByTestId("node-argus")).not.toContainText("Connected");
-  // Missing data
+  // Missing data lives in Settings.
   await next(page);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/settings/);
   await expect(page.getByTestId("missing-data").locator("> li")).toHaveCount(3);
   await expect(page.getByTestId("demo-step")).toHaveText("14");
   await next(page);
@@ -129,6 +130,7 @@ test("honesty, consistency, roles, and the fallback", async ({ page }) => {
     "/approvals",
     "/audit",
     "/ask",
+    "/settings",
     "/debug",
     "/gate",
   ]) {
@@ -179,7 +181,11 @@ test("honesty, consistency, roles, and the fallback", async ({ page }) => {
 
   // Role switch changes navigation, lists, and answers.
   await page.getByTestId("nav-home").click();
-  await expect(page.getByTestId("exceptions").locator("> li")).toHaveCount(6);
+  await expect(page.getByTestId("exceptions").locator("> li")).toHaveCount(2);
+  await expect(page.getByTestId("missing-data")).toHaveCount(0);
+  await page.getByRole("button",{name:"Overnight report"}).click();
+  await expect(page.getByTestId("overnight-list").locator("> li")).toHaveCount(6);
+  await page.keyboard.press("Escape");
   await page.getByTestId("role-switcher").selectOption("vp_operations");
   await expect(page.getByText("Viewing as VP Operations.")).toBeVisible();
   await expect(page.getByTestId("nav-directors")).toHaveCount(0);
@@ -248,4 +254,53 @@ test("the Laredo label above the playback strip opens its loads and supports swi
   await expect(page.locator('button[data-testid^="unit-"]')).toHaveCount(7);
   await page.getByRole("link", { name: "Cross-border", exact: true }).click();
   await expect(page.getByText("Carta Porte", { exact: true }).first()).toBeVisible();
+});
+
+test("the executive brief resolves a particular request and keeps follow-ups in Settings", async ({ page }) => {
+  await enter(page);
+  const sheet = page.getByTestId("decision-sheet");
+  await expect(page.getByTestId("missing-data")).toHaveCount(0);
+  await expect(page.getByTestId("director-strip")).toBeVisible();
+  await page.getByTestId("focus-APR-103").getByRole("link").click();
+  await expect(sheet).toContainText("L-20400");
+  await expect(sheet).toContainText("Load matches");
+  await expect(sheet.getByRole("button", { name: "Approve", exact: true })).toBeEnabled();
+  await sheet.getByRole("button", { name: "Request changes" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("link", { name: "CEO Brief", exact: true }).first().click();
+  await expect(page.getByTestId("focus-APR-103")).toHaveCount(0);
+  await page.getByTestId("focus-APR-102").getByRole("link").click();
+  await expect(sheet).toContainText("86.9%");
+  await page.keyboard.press("Escape");
+  const selected = page.getByTestId("approvals-pending").locator('[role="gridcell"][aria-selected=true]');
+  await page.getByTestId("approval-APR-102").locator('[data-col="1"]').click();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(selected).toHaveCount(2);
+  await page.keyboard.press("Enter");
+  await expect(sheet).toContainText("APR-102");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Cards", exact: true }).click();
+  await page.getByTestId("review-APR-101").click();
+  await expect(sheet).toContainText("APR-101");
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Settings", exact: true }).first().click();
+  await expect(page.getByTestId("missing-data")).toBeVisible();
+});
+
+test("full screen tracking retains the unit and the system canvas can trace a source", async ({ page }) => {
+  await enter(page);
+  await page.goto("/fleet?unit=4417");
+  await expect(page.getByTestId("asset-photo-inspector")).toBeVisible();
+  await page.getByRole("button", { name: "Full screen map" }).click();
+  await page.getByRole("button", { name: "Follow #4417" }).click();
+  await page.getByTestId("asset-photo-map").click();
+  await expect(page.getByTestId("asset-viewer")).toContainText("4417");
+  await page.getByRole("button", { name: "Close photo" }).click();
+  await expect(page.getByTestId("asset-photo-map")).toBeVisible();
+  await page.goto("/systems");
+  await page.getByTestId("map-fullscreen").click();
+  await page.getByTestId("map-focus").selectOption("fuel");
+  await expect(page.getByTestId("node-xpertfuel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("map-fullscreen")).toHaveAccessibleName(/Full screen/);
 });

@@ -15,6 +15,12 @@ Open the [preview](https://transportation-brain-preview.netlify.app/) in Safari 
 
 ## Present
 
+- Start at **CEO Brief**. Two decisions link directly to their supporting records. **Overnight report** shows all six findings and who owns them. Change roles to compare what belongs in Operations. Recorded decisions drop off the brief.
+- Select a unit in **Fleet map**, then open its photo. The same illustration travels with it in full screen and on the wall. The simulation reuses six tractor types. The unit number identifies the asset.
+- **Approvals** opens a spreadsheet on desktop. Select a range with the mouse or Shift and the arrow keys. Copy with Ctrl/Cmd+C and review a row with Enter. Cards are the initial phone view. Open a filing to compare the driver, tractor, load and crossing.
+- **System Map → Architecture** opens the supplied diagram. Use **Full screen**, drag to pan, zoom or trace the fuel path. Fit restores the overview. The diagram keeps the proposed connections separate from verified access.
+- **Settings → Data maintenance** holds outstanding questions and their owners.
+
 Open the exported **TruckingOS.html** in a modern desktop browser. It contains the interface, fonts, sample data and map. No account, server or network is needed. The file is a public-style simulation with no access gate. It contains no secrets or customer exports.
 
 - Choose **Start demo** for a 15-step walkthrough. **Reset** restores the seeded morning and four original approval requests.

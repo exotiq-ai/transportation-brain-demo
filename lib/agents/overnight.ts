@@ -62,7 +62,7 @@ export async function runOvernight(): Promise<Brain> {
   if (w.hub) {
     ex({ directorSlug: "operations", agentId: "capacity_planner", severity: sev(kpiStatus("workforce105", w.hubPct ?? 0)), kpi: "Workforce 105", systems: ["mcleod", "tmt"], traceId: work.trace.id,
       title: `${w.hub} projects to ${pct(w.hubPct ?? 0)} next week`,
-      summary: `Target is ${k.workforce105.target}%. ${w.timeOff} drivers on time off and ${w.trucksInShop} trucks in the shop. ${w.gapLoads} loads short.` }, work.trace);
+      summary: `Target is ${k.workforce105.target}%. ${w.timeOff} drivers on time off and ${w.trucksInShop} trucks in the shop. ${w.gapLoads} slots below the ${k.workforce105.target}% capacity target.` }, work.trace);
   }
   ex({ directorSlug: "finance", agentId: "cost_per_mile", severity: sev(kpiStatus("costPerMile", c.cpm)), kpi: "Cost per mile", systems: ["onprem_sql", "wex", "eia", "tmt"], traceId: cost.trace.id,
     title: `Cost per mile is $${c.cpm.toFixed(2)} month to date`,
@@ -75,12 +75,12 @@ export async function runOvernight(): Promise<Brain> {
   if (b.loadId) {
     ex({ directorSlug: "crossborder", agentId: "emanifest_prep", severity: "medium", kpi: "Manifests on time", systems: ["borderconnect", "mcleod"], traceId: border.trace.id,
       title: `eManifest for ${b.loadId} is drafted and waiting`,
-      summary: "The filing is ready. It will not be sent until a person approves it." }, border.trace);
+      summary: "Check the draft against dispatch and driver records before release." }, border.trace);
   }
   if (ff.flagged) {
     ex({ directorSlug: "finance", agentId: "fuel_spend", severity: "low", kpi: "Fuel spend", systems: ["wex", "samsara"], traceId: fuel.trace.id,
       title: `Fuel card ${ff.cardId} is worth a look`,
-      summary: `Two fills ${ff.minutesApart} minutes apart in ${ff.locations?.join(" and ")}. Flagged, not concluded.` }, fuel.trace);
+      summary: `Two fills ${ff.minutesApart} minutes apart in ${ff.locations?.join(" and ")}. Check both receipts before drawing a conclusion.` }, fuel.trace);
   }
   const order: Severity[] = ["high", "medium", "low"];
   exceptions.sort((x, y) => order.indexOf(x.severity) - order.indexOf(y.severity) || x.rank - y.rank).forEach((e, i) => { e.rank = i + 1; });

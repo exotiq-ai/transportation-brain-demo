@@ -62,8 +62,8 @@ Judgment calls made where `HANDOFF.md` was silent or where two requirements pull
 - **shadcn/ui is not installed through its CLI.** The sandbox could not reach its registry. Components are hand-written in the same style on Radix Dialog, Tailwind v4, and lucide icons. Swapping in generated shadcn components later is straightforward.
 - **System font stack, Inter first if installed.** No font download at build time.
 - **Tailwind v4** (what `create-next-app@15` ships).
-- **No image files at all.** Systems render as text chips with a neutral icon by category. A test fails if any image asset is added.
-- **System Map:** PC Miler and Xpert Fuel sit indented under McLeod with a "Via McLeod" badge and no line of their own. The January toggle removes "Upgrade in January" from McLeod and TMT and outlines what is expected to change. Copy says "expected". Nobody has seen the upgraded systems.
+- **Local visuals** use bundled connector icons and illustrative tractor photos. The portable copy needs no external files.
+- **System Map** shows separate connections from PC Miler and Xpert Fuel into McLeod. The January preview illustrates proposed upgrades. Production access remains unverified.
 - **Charts:** hub bars use blue when on target and amber or red when over, with the value printed on each bar. The deadhead trend axis starts at 4% and says so. On-time bars start at 90% and say so.
 - **Fleet snapshot shows 80 rows at a time.** Search by unit number finds any truck.
 - **Guided demo step 7 switches the role for you** and step 8 switches it back.
@@ -118,3 +118,12 @@ This section supersedes the original notes about deployment status, director pre
 - Mobile department records, proposed changes and source details open in sheets. A visible close button complements swipe dismissal. The phone tour replaces the tab bar and reserves the measured height of its controls, including the safe area.
 - Blue marks primary actions and selection. Red, amber and green convey exceptions, risk, outcomes and target status alongside labels and values. The map retains its own labeled legend. Search and conversation use conventional controls without decorative sparkles.
 - The preview is a browser application with a home-screen manifest and app icons. Opening the hosted preview requires connectivity. The separate self-contained HTML export works offline. Both use the same simulated records and session rules.
+
+## Decision review and mobile dispatch
+
+- The overnight review is an escalation policy for the demo. The CEO gets high risk, business decisions outside routine operations and actual uncovered contracted demand. Operations owns dispatch and the 105% reserve. Check the policy with the operator in discovery. Approval visibility continues to follow the original role boundaries.
+- Match each finding to its request by run and department. Link to that request and retain handled findings in history. A proposed transfer replaces its planning prompt. Keep data quality follow-ups in Settings.
+- Compare pricing against the proposed lanes, quoted cents per mile and retained volume. Revenue at break-even is distinct from profit. Compare a filing against dispatch, assigned tractor, driver availability and crossing before enabling approval. An approval only records a simulated decision.
+- Desktop spreadsheet selection supports keyboard navigation, copy and review. Bulk decisions are intentionally unavailable. Cards are the initial layout on phones. The list offers a selectable second field at small widths.
+- Architecture opens at the top, with overview and path navigation. Marks are offline identifiers from the supplied diagram or icon sets documented in the asset file. They imply no integration or endorsement. A neutral icon represents an unbranded request. The audio service is diagram-only.
+- Six generated, illustrative tractor photos are assigned deterministically and reused by unit number. They are a visual aid. Real deployment would require a verified fleet inventory and a per-unit image source.

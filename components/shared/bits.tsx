@@ -4,12 +4,13 @@ import {
   Info, Landmark, Lock, MapPinned, PlugZap, Route, Ticket, TrendingUp, Truck, Wrench, XCircle, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { SystemMark } from "@/components/systems/SystemMark";
 import { systemById, type BadgeKind } from "@/lib/config";
 import type { KpiStatus } from "@/lib/kpi";
 import type { AnswerLink, AnswerTable, DeniedInfo, Severity } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-// Neutral icons by category. No vendor logos anywhere.
+// Neutral category symbols remain available for non-vendor contexts.
 const CATEGORY_ICON: Record<string, LucideIcon> = {
   Telematics: MapPinned, TMS: Truck, Maintenance: Wrench, "Routing and mileage": Route, "Fuel optimization": Fuel, Operations: HelpCircle,
   "Public data": Globe2, "Freight market rates": TrendingUp, "Fuel cards": Banknote, "Tolls and bypass": Ticket,
@@ -19,10 +20,9 @@ export const categoryIcon = (category: string): LucideIcon => CATEGORY_ICON[cate
 
 export function SystemChip({ id, className }: { id: string; className?: string }) {
   const s = systemById(id);
-  const Icon = categoryIcon(s?.category ?? "");
   return (
     <span title={s ? `${s.name}: ${s.category}` : id} className={cn("inline-flex items-center gap-1 rounded-md border border-line bg-panel-2 px-1.5 py-0.5 text-[11px] font-medium text-ink-2", className)}>
-      <Icon aria-hidden className="h-3 w-3 text-muted" />
+      <SystemMark id={id} size={13} />
       {s?.name ?? id}
     </span>
   );

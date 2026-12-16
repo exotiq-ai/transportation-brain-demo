@@ -1,3 +1,4 @@
+import { quoteBasis, quoteImpact } from "@/lib/kpi/linehaul";
 import { config } from "@/lib/config";
 import { num, pct, usd, usdRound } from "@/lib/format";
 import { emptyMileCost, sum } from "@/lib/kpi";
@@ -23,16 +24,17 @@ export const underpricedPlan: Plan = async (ctx) => {
 
   if (ctx.propose && under.length) {
     const top = under.slice(0, 2);
-    await ctx.call("mcleod.proposeRateChange", {
-      changes: top.map((u) => ({ laneId: u.laneId, lane: u.lane, currentRate: u.revenuePerMile, proposedRate: Math.round(u.marketRate * 100) / 100 })),
-    }, {
-      approval: { directorSlug: "pricing", risk: "medium", rationale: `These two lanes run above ${k.minOnTime}% on time and are priced below ${k.maxRateIndex}% of market. Moving them to market is worth about ${usdRound(sum(top, (u) => u.annualValue))} a year.` },
+    const changes = top.map((u) => ({ laneId: u.laneId, lane: u.lane, currentRate: u.revenuePerMile, proposedRate: Math.round(u.marketRate * 100) / 100 }));
+    const estimate = quoteImpact(quoteBasis(rows), changes);
+    const effect = estimate ? ' At unchanged volume, the quoted rates would add about ' + usdRound(estimate.delta) + ' in annual sales.' : '';
+    await ctx.call("mcleod.proposeRateChange", { changes }, {
+      approval: { directorSlug: "pricing", risk: "medium", retainedPct: 100, rationale: `These ${top.length} lanes run above ${k.minOnTime}% on time and are priced below ${k.maxRateIndex}% of market.` + effect },
     });
   }
   const approval = pending((t) => t === "mcleod.proposeRateChange");
   const answer = under.length
     ? `**${under.length} lanes** run above ${k.minOnTime}% on time and are priced below ${k.maxRateIndex}% of the market rate. You are delivering premium service at a discount on these.\n` +
-      `Repricing all ${under.length} to market is worth about **${usdRound(total)} a year**, with no new equipment and no new hires.\n` +
+      `Repricing all ${under.length} to market is worth about **${usdRound(total)} a year** at unchanged volume, before rounding quotes to cents.\n` +
       (approval && ctx.role === "ceo" ? `A rate change is waiting for your approval (${approval.id}).` : "")
     : "No lane currently meets both tests: above 98% on time and below 92% of market.";
   return {

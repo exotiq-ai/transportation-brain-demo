@@ -39,6 +39,8 @@ import { cn } from "@/lib/utils";
 import { Wall } from "./Wall";
 import { useCompact } from "@/components/shared/useCompact";
 import { FleetMap } from "./FleetMap";
+import { AssetReference } from "./AssetReference";
+import styles from "./AssetReference.module.css";
 
 const tone: Record<string, string> = {
   loaded: "text-good",
@@ -97,7 +99,6 @@ function Workspace({ data }: { data: Network }) {
   useEffect(() => {
     if (!mobile) {
       setDirectory(false);
-      setImmersive(false);
       setFilters(false);
     }
     const escape = (event: KeyboardEvent) => {
@@ -110,7 +111,6 @@ function Workspace({ data }: { data: Network }) {
   }, [mobile]);
   useEffect(() => {
     setDirectory(false);
-    setImmersive(false);
   }, [unit, filter, hub, gateway]);
   const filtered = useMemo(
     () =>
@@ -139,15 +139,16 @@ function Workspace({ data }: { data: Network }) {
   }
   const pickHub = (id: string) => {
     setQuery("");
+    setImmersive(false);
     update({ unit: "", hub: id, gateway: "" });
   };
   const pickGateway = (id: string) => {
     setQuery("");
+    setImmersive(false);
     update({ unit: "", hub: "", gateway: id, status: "border" });
   };
   const pickUnit = (u: FleetUnit) => {
     setDirectory(false);
-    setImmersive(false);
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     update({ unit: u.unit });
   };
@@ -185,7 +186,10 @@ function Workspace({ data }: { data: Network }) {
   );
   return (
     <div
-      className="fleet-screen mx-auto flex h-full max-w-[1800px] flex-col lg:min-h-[680px] lg:p-5 xl:px-7"
+      className={cn(
+        "fleet-screen mx-auto flex h-full max-w-[1800px] flex-col lg:min-h-[570px] lg:p-5 xl:px-7",
+        immersive && styles.immersive,
+      )}
       data-immersive={immersive || undefined}
       data-directory={directory || undefined}
     >
@@ -272,7 +276,10 @@ function Workspace({ data }: { data: Network }) {
         >
           <FleetMap
             suspended={wall || (mobile && directory)}
-            onExpand={() => setImmersive((x) => !x)}
+            onExpand={() => {
+              setDirectory(false);
+              setImmersive((x) => !x);
+            }}
             expanded={immersive}
             units={shown}
             selected={selected}
@@ -289,7 +296,7 @@ function Workspace({ data }: { data: Network }) {
           className="fleet-pane flex min-h-0 flex-col overflow-hidden bg-panel lg:max-h-full lg:rounded-xl lg:border lg:border-line lg:shadow-sm"
         >
           {mobile && (
-            <div className="shrink-0 px-4">
+            <div className={cn("shrink-0 px-4", styles.mobileDrawer)}>
               <div
                 className="flex h-4 touch-none items-center justify-center"
                 aria-hidden
@@ -326,14 +333,19 @@ function Workspace({ data }: { data: Network }) {
                 >
                   <span className="truncate">
                     {selected
-                      ? "Unit #" + selected.unit
+                      ? <><span className={styles.unitPrefix}>Unit </span>#{selected.unit}</>
                       : (gateway?.name ?? (filter === "all" ? "Fleet" : filterNames[filter])) + " · " + filtered.length}
                   </span>
                   {directory ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
                 </button>
                 {selected ? (
                   <span className={cn("px-2 text-[13px] font-medium", tone[signal(selected)])}>
-                    {statusNames[signal(selected)]}
+                    {signal(selected) === "late" ? (
+                      <>
+                        <span className={styles.fullStatus}>{statusNames.late}</span>
+                        <span className={styles.shortStatus}>Late</span>
+                      </>
+                    ) : statusNames[signal(selected)]}
                   </span>
                 ) : (
                   <button
@@ -484,6 +496,8 @@ function Workspace({ data }: { data: Network }) {
 
 function UnitDetail({ u, minute, onClose }: { u: FleetUnit; minute: number; onClose: () => void }) {
   const { load, manifest, order, fuel, toll } = u;
+  const short = useCompact("(min-width: 1024px) and (max-height: 710px)");
+  const gap = short ? "mt-2" : "mt-4";
   const role = useSession((s) => s.role);
   const ceo = role === "ceo";
   const { progress, point } = position(u, minute);
@@ -549,21 +563,19 @@ function UnitDetail({ u, minute, onClose }: { u: FleetUnit; minute: number; onCl
   };
   return (
     <div className="reveal min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 lg:pt-4" data-testid="unit-detail">
-      <button
-        className="mb-4 hidden items-center gap-2 text-xs font-medium text-muted hover:text-accent lg:flex"
-        onClick={onClose}
-      >
-        <ArrowLeft className="size-4" />
-        Back to units
-      </button>
-      <div className="hidden items-center justify-between lg:flex">
-        <h2 className="text-[22px] font-semibold">Unit #{u.unit}</h2>
+      <h2 className="sr-only">Unit #{u.unit}</h2>
+      <div className="mb-3 hidden items-center justify-between gap-2 lg:flex">
+        <button className="flex items-center gap-2 text-xs font-medium text-muted hover:text-accent" onClick={onClose}>
+          <ArrowLeft className="size-4" />
+          Back to units
+        </button>
         <span className={cn("text-xs font-semibold", tone[signal(u)])}>{statusNames[signal(u)]}</span>
       </div>
-      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+      <AssetReference unit={u} view="inspector" />
+      <div className="mt-2.5 text-xs text-muted">
         {u.driver} · {u.hub} base · Ping {formatTime(u.lastPingAt)}
       </div>
-      <div className="mt-2 rounded-xl border border-line bg-panel-2 p-3 lg:mt-4">
+      <div className={cn("rounded-xl border border-line bg-panel-2 p-3 max-lg:mt-2", gap)}>
         <div className="flex items-center gap-1.5 text-xs font-semibold">
           <Navigation className="size-3.5 fill-accent text-accent" />
           <span data-testid="map-position" className="min-w-0">
@@ -583,7 +595,7 @@ function UnitDetail({ u, minute, onClose }: { u: FleetUnit; minute: number; onCl
         </div>
         {u.route && (
           <>
-            <div className="mt-4 flex items-center justify-between gap-2 text-xs font-medium">
+            <div className={cn("flex items-center justify-between gap-2 text-xs font-medium", gap)}>
               <span>{u.start}</span>
               <ArrowRight className="size-3.5 text-muted" />
               {load?.destination ?? u.hub}
@@ -605,7 +617,7 @@ function UnitDetail({ u, minute, onClose }: { u: FleetUnit; minute: number; onCl
         )}
       </div>
       {load && (
-        <section className="mt-4">
+        <section className={gap}>
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">{load.id}</h3>
             <SystemChip id="mcleod" />
@@ -623,7 +635,7 @@ function UnitDetail({ u, minute, onClose }: { u: FleetUnit; minute: number; onCl
           </div>
           {approval ? (
             <Link
-              className="mt-4 flex items-center gap-2 text-xs font-semibold text-accent"
+              className={cn("flex items-center gap-2 text-xs font-semibold text-accent", gap)}
               href={"/approvals#" + approval.id}
             >
               <Check className="size-4" />
@@ -632,7 +644,7 @@ function UnitDetail({ u, minute, onClose }: { u: FleetUnit; minute: number; onCl
             </Link>
           ) : (
             <Button
-              className="mt-4 w-full text-xs"
+              className={cn("w-full text-xs", gap)}
               variant="primary"
               data-testid="draft-check"
               onClick={() => setReview(true)}

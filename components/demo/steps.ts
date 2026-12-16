@@ -12,7 +12,7 @@ export const demoSteps: DemoStep[] = [
     route: "/",
     target: "brief-card",
     where: "CEO Brief",
-    narration: "Start the day with three decisions. Open the full brief or trace a finding back to its records.",
+    narration: "Start with the decisions that need the owner. Open the overnight report for the work routed to department leads.",
   },
   {
     route: "/",
@@ -93,13 +93,13 @@ export const demoSteps: DemoStep[] = [
     target: "system-map",
     where: "System Map",
     narration:
-      "Inspect a source and try a read. January highlights expected upgrades. Architecture shows the proposed gateway.",
+      "Expand Architecture to trace connections. The January view separates expected upgrades from requests.",
     action: "january",
   },
   {
-    route: "/",
+    route: "/settings",
     target: "missing-data",
-    where: "CEO Brief",
+    where: "Settings · Data maintenance",
     narration: "Three questions need better data or a new source. Take them to the weekly meeting.",
   },
   {

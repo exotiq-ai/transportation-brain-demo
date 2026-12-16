@@ -1,5 +1,5 @@
 import { config } from "@/lib/config";
-import { visibleTo } from "@/lib/permissions";
+import { forMyDecision, visibleTo } from "@/lib/permissions";
 import { useApprovalsStore } from "@/lib/store/approvals";
 import { useSession } from "@/lib/store/session";
 import type { ManifestRow } from "@/lib/tools/catalog";
@@ -92,16 +92,16 @@ export const upgradesPlan: Plan = async () => {
 export const needsPlan: Plan = async (ctx) => {
   const approvals = visibleTo(ctx.role, useApprovalsStore.getState().approvals.filter((a) => a.status === "pending"));
   const missing = visibleTo(ctx.role, useSession.getState().brain.missing);
+  const mine = approvals.filter(a=>forMyDecision(ctx.role,a));
   const lines = [
-    approvals.length ? `**${approvals.length} decision${approvals.length === 1 ? "" : "s"}** waiting for you:` : "No decisions are waiting for you.",
-    ...approvals.map((a) => `- ${a.id}: ${a.title} (${a.risk} risk).`),
-    missing.length ? `**${missing.length} thing${missing.length === 1 ? "" : "s"}** I cannot answer without help:` : "",
-    ...missing.map((m) => `- ${m.text}`),
+    mine.length ? `**${mine.length} decision${mine.length === 1 ? "" : "s"}** waiting for you.` : "No approvals need your decision.",
+    ...mine.map((a) => `- ${a.id} · ${a.title} (${a.risk} risk). ${a.rationale}`),
+    approvals.length > mine.length ? `${approvals.length-mine.length} more with department leads. See the full queue in Approvals.` : "",
   ].filter(Boolean);
   return {
     answer: lines.join("\n"),
-    reasoning: "Read the approvals queue and the list of missing-data requests, filtered to what your role can see. No source system was called.",
-    links: [{ label: "Open approvals", href: "/approvals" }],
+    reasoning: "Applied the same role and escalation rules as the morning brief. Each decision links to its evidence. Data follow-ups live in Settings.",
+    links: [...mine.map(a=>({label:"Review "+a.id,href:"/approvals?review="+a.id})),{label:"Open approvals",href:"/approvals"},{label:"Data maintenance",href:"/settings"}],
     facts: { approvals: approvals.length, missing: missing.length },
   };
 };

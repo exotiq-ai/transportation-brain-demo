@@ -6,7 +6,7 @@ A clickable prototype with fully simulated data. Read `HANDOFF.md` first.
 - All data is simulated. Never add real API calls, real credentials, real company data, or real people's names.
 - UI never imports generators. Data flows through `lib/tools/registry.ts`.
 - Write tools never execute. They create approval requests.
-- No third-party logos.
+- Use the locally bundled marks from the supplied diagram for system identification. Keep all images available offline.
 - KPI math lives only in `lib/kpi/` and is unit tested.
 - Unconfirmed facts live in `lib/config.ts`.
 - Log every judgment call in `DECISIONS.md`.

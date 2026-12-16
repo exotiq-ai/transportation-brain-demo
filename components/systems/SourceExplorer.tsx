@@ -11,7 +11,9 @@ import {
   Play,
   Unplug,
 } from "lucide-react";
-import { categoryIcon, ConnBadge, SimTag } from "@/components/shared/bits";
+import { findSource, requests, sourcePath } from "./architecture";
+import { SystemMark } from "./SystemMark";
+import { ConnBadge, SimTag } from "@/components/shared/bits";
 import { Button, Card } from "@/components/ui";
 import { inspectSource } from "@/lib/agents/plans/inspect";
 import { config, type SystemConfig, type BadgeKind } from "@/lib/config";
@@ -39,7 +41,7 @@ const writes = listTools().filter((t) => t.access === "write");
 const groups = [
   ["Dispatch & equipment", "samsara", "mcleod", "pcmiler", "tmt", "borderconnect", "litecheck", "gmtransport"],
   ["Cost, market & compliance", "wex", "xpertfuel", "prepass", "dat", "eia", "fmcsa", "contpaqi", "onprem_sql"],
-  ["Requested", "argus", "ryder", "cargado", "hotelengine"],
+  ["Requested", ...requests],
 ];
 export function SourceExplorer({
   filter,
@@ -56,10 +58,10 @@ export function SourceExplorer({
   const sections = groups
     .map(([title, ...ids]) => {
       const sources = ids
-        .map((id) => config.systems.find((v) => v.id === id)!)
+        .map((id) => findSource(id)!)
         .filter((s) => {
           const badges = (jan ? s.badgesAfterJanuary : undefined) ?? s.badges;
-          return !compact || !filter || badges.includes(filter);
+          return !filter || badges.includes(filter);
         });
       return { title, sources };
     })
@@ -79,7 +81,6 @@ export function SourceExplorer({
               </h2>
               {sources.map((s) => {
                 const { id } = s;
-                const Icon = categoryIcon(s.category);
                 const badges = (jan ? s.badgesAfterJanuary : undefined) ?? s.badges;
                 const n = reads.filter((t) => t.system === s.id).length;
                 return (
@@ -89,13 +90,12 @@ export function SourceExplorer({
                     onClick={() => select(id)}
                     className={cn(
                       "flex w-full items-center gap-3 border-b border-line px-3.5 py-3 text-left transition last:border-0 hover:bg-accent-soft",
-                      filter && !badges.includes(filter) && "opacity-35",
                       jan && s.january && "bg-good-soft",
                       sensitive && s.sensitive && "bg-sim-soft ring-1 ring-sim ring-inset",
                     )}
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-ink-2">
-                      <Icon className="size-4" />
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-panel text-ink-2">
+                      <SystemMark id={s.id} size={24} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-1 text-[13px] font-semibold max-lg:text-[15px]">
@@ -194,16 +194,7 @@ export function TryRead({ system, close }: { system: SystemConfig; close: () => 
   const path = actions[system.id];
   const available =
     path && (role === "ceo" || path[1].startsWith("/directors/operations") || path[1].startsWith("/fleet"));
-  const route =
-    system.id === "xpertfuel"
-      ? ["Xpert Fuel", "McLeod", "Scheduled SQL sync"]
-      : system.id === "contpaqi"
-        ? ["CONTPAQ i", "Local HR table", "CEO totals"]
-        : system.id === "pcmiler"
-          ? ["PC Miler", "McLeod", "MCP server"]
-          : system.id === "borderconnect"
-            ? ["BorderConnect", "Read draft", "Approval required"]
-            : [system.name, "MCP server", "Role check"];
+  const route = sourcePath(system.id);
   return (
     <div className="space-y-3 border-b border-line p-5">
       {!tools.length ? (

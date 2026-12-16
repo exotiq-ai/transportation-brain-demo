@@ -41,7 +41,7 @@ export interface ToolContext {
   /** True for events created by the seeded overnight run rather than this session. */
   seeded?: boolean;
   /** Extra context attached to an approval request when a write tool is called. */
-  approval?: { rationale: string; risk: Severity; directorSlug: string; title?: string };
+  approval?: { rationale: string; risk: Severity; directorSlug: string; retainedPct?: number; title?: string };
 }
 
 export type ToolStatus = "ok" | "denied" | "queued_for_approval" | "degraded" | "error";

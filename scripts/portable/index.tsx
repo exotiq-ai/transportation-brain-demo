@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { useAddress } from "./navigation";
 import Layout from "@/app/(app)/layout";
+import Settings from "@/app/(app)/settings/page";
 import Home from "@/app/(app)/page";
 import Fleet from "@/app/(app)/fleet/page";
 import Ask from "@/app/(app)/ask/page";
@@ -24,6 +25,7 @@ const screens = new Map([
   ["/review", Review],
   ["/audit", Audit],
   ["/systems", Systems],
+  ["/settings", Settings],
   ["/debug", Debug],
   ["/directors/operations", OperationsPage],
   ["/directors/pricing", PricingPage],

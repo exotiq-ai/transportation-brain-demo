@@ -24,6 +24,7 @@ import { loadDashboard } from "@/lib/selectors";
 import { useData } from "@/lib/useData";
 import { legend, lenses, mapReadings } from "./lenses";
 import { cn } from "@/lib/utils";
+import { AssetReference } from "./AssetReference";
 import {
   colors,
   drawBase,
@@ -113,6 +114,7 @@ export function FleetMap({
     hub,
     crossBorder,
     suspended,
+    expanded,
     layers,
     readings,
     playing,
@@ -129,6 +131,7 @@ export function FleetMap({
       hub,
       crossBorder,
       suspended,
+      expanded,
       layers,
       readings,
       playing,
@@ -166,7 +169,7 @@ export function FleetMap({
       scale: Math.min((w - 60) / 10800, (h - (compact ? (w < 600 ? 72 : 80) : isWall ? 214 : 140)) / 9650),
     });
     const fit = (mode: Command) => {
-      const { selected, hub } = settings.current;
+      const { selected, hub, expanded } = settings.current;
       if (mode === "wide") {
         const scale = Math.max(
           0.005,
@@ -179,11 +182,16 @@ export function FleetMap({
           ys = selected.route.points.map((p) => p[1]);
         const dx = Math.max(...xs) - Math.min(...xs),
           dy = Math.max(...ys) - Math.min(...ys);
-        const gutter = isWall ? Math.min(325, w * 0.27) : 0;
-        const scale = Math.min(0.25, (w - 145 - gutter) / dx, (h - (isWall ? 240 : 180)) / dy);
+        // Leave the route, unit marker and endpoint labels clear of the
+        // reference photo, including the tall phone and landscape layouts.
+        const side = expanded && w >= 540;
+        const gutter = isWall ? Math.min(325, w * 0.27) : side ? Math.min(w * 0.45, 318) : 0;
+        const topPad = isWall ? 111 : expanded && !side ? Math.min(222, h * 0.45) : 64;
+        const bottomPad = isWall ? 129 : expanded && h <= 440 ? 80 : 116;
+        const scale = Math.max(0.005, Math.min(0.25, (w - 145 - gutter) / dx, (h - topPad - bottomPad) / dy));
         return {
           x: Math.min(...xs) + dx / 2 - gutter / (2 * scale),
-          y: Math.min(...ys) + dy / 2 + (isWall ? 9 : 26) / scale,
+          y: Math.min(...ys) + dy / 2 + (bottomPad - topPad) / (2 * scale),
           scale,
         };
       }
@@ -225,11 +233,9 @@ export function FleetMap({
         el.height = Math.round(h * ratio);
         el.getContext("2d")!.setTransform(ratio, 0, 0, ratio, 0, 0);
       }
-      target = constrain(
-        fit(
-          settings.current.selected || settings.current.hub ? "fit" : settings.current.readings.size ? "home" : "wide",
-        ),
-      );
+      const { selected, hub, readings } = settings.current;
+      // Entering full screen or rotating the device keeps an active follow.
+      target = constrain(fit(follow && selected ? "follow" : selected || hub ? "fit" : readings.size ? "home" : "wide"));
       if (!cam.scale)
         cam = reduced
           ? target
@@ -600,7 +606,8 @@ export function FleetMap({
           {onExpand && (
             <button
               aria-label={expanded ? "Exit full screen" : "Full screen map"}
-              className={cn(mapButton, "lg:hidden")}
+              title={expanded ? "Exit full screen" : "Full screen map"}
+              className={mapButton}
               onClick={onExpand}
             >
               {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
@@ -654,6 +661,7 @@ export function FleetMap({
           )}
         </div>
       )}
+      {expanded && selected && <AssetReference key={selected.unit} unit={selected} view="map" />}
       {hover && (
         <div
           style={{ left: "clamp(10px, " + (hover.x - 80) + "px, 100% - 200px)", top: Math.max(hover.y - 80, 10) }}

@@ -1,6 +1,6 @@
 // View models for the dashboards. Every number arrives through callTool and is
 // computed by lib/kpi. Components import from here, never from lib/data.
-import { annualizedLinehaul } from "@/lib/kpi/linehaul";
+import { annualizedLinehaul, quoteBasis, type QuoteBasis } from "@/lib/kpi/linehaul";
 import { config } from "@/lib/config";
 import { sessionNow } from "@/lib/clock";
 import { pct, signed } from "@/lib/format";
@@ -26,6 +26,8 @@ export interface Dashboard {
   tiles: KpiTileData[];
   weekLabel: string;
   salesPace: number | null;
+  // Only a priced lane can contribute to a specific approval's value.
+  quoteBasis: QuoteBasis;
   deadhead: { fleet: number; prev: number; series: (WeekPoint & { label: string })[]; hubs: HubPoint[]; worstLanes: LaneView[] };
   workforce: { points: CapacityPoint[]; fleetNext: number; weeks: { offset: number; label: string }[] };
   cost: { mtd: CostBreakdown; last: CostBreakdown; mtdLabel: string; lastLabel: string };
@@ -107,6 +109,7 @@ export async function loadDashboard(role: Role): Promise<Dashboard> {
     cost: { mtd: cur, last, mtdLabel: `${dayLabel(mtd.fromDay)} to ${dayLabel(mtd.toDay)}`, lastLabel: `${dayLabel(lastMonth.fromDay)} to ${dayLabel(lastMonth.toDay)}` },
     onTime: { fleet: now.onTime, hubs },
     lanes, rateIndex: ri,
+    quoteBasis: role === "ceo" ? quoteBasis(rows.filter(r => r.week !== undefined && r.week < 4)) : {},
     salesPace: role === "ceo" ? annualizedLinehaul(sum(rows.filter(r => r.week !== undefined && r.week < 4), r => r.revenue)) : null,
   };
 }
