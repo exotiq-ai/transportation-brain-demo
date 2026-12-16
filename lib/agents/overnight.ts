@@ -60,7 +60,7 @@ export async function runOvernight(): Promise<Brain> {
     title: `Deadhead at ${d.hub} is ${pct(d.hubPct)}`,
     summary: `Fleet deadhead is ${pct(d.fleetPct)} against a ${pct(k.deadhead.target)} target. ${d.lanes.length} ${d.hub} lanes came back empty on ${d.oldDay ?? "Thursday"}. About ${usdRound(d.cost)} for the week.` }, dead.trace);
   if (w.hub) {
-    ex({ directorSlug: "operations", agentId: "capacity_planner", severity: sev(kpiStatus("workforce105", w.hubPct ?? 0)), kpi: "Workforce 105", systems: ["mcleod", "tmt"], traceId: work.trace.id,
+    ex({ directorSlug: "operations", agentId: "capacity_planner", severity: sev(kpiStatus("workforce105", w.hubPct ?? 0)), kpi: "Workforce 105", systems: ["mcleod", "tmt", "samsara"], traceId: work.trace.id,
       title: `${w.hub} projects to ${pct(w.hubPct ?? 0)} next week`,
       summary: `${w.timeOff} drivers off and ${w.trucksInShop} trucks in the shop. The gap to ${k.workforce105.target}% is ${w.gapLoads} slots.${(w.hubPct ?? 0) >= 100 ? " Booked loads are covered." : ""}` }, work.trace);
   }
@@ -72,13 +72,13 @@ export async function runOvernight(): Promise<Brain> {
     : "No quotes are awaiting review.";
   if (p.count) {
     ex({ directorSlug: "pricing", agentId: "rate_index_monitor", severity: "medium", kpi: "Rate index", systems: ["mcleod", "dat"], traceId: price.trace.id,
-      title: `${p.count} premium lanes are priced under market`,
+      title: `${p.count} premium lanes price below sample DAT rates`,
       summary: quoteScope }, price.trace);
   }
   if (b.loadId) {
     ex({ directorSlug: "crossborder", agentId: "emanifest_prep", severity: "medium", kpi: "Manifests on time", systems: ["borderconnect", "mcleod"], traceId: border.trace.id,
       title: `eManifest for ${b.loadId} is drafted and waiting`,
-      summary: "Check the draft against dispatch and driver records before release." }, border.trace);
+      summary: "Rehearsal only. BorderConnect access is unconfirmed. Check the draft against dispatch and driver records." }, border.trace);
   }
   if (ff.flagged) {
     ex({ directorSlug: "finance", agentId: "fuel_spend", severity: "low", kpi: "Fuel spend", systems: ["wex", "samsara"], traceId: fuel.trace.id,
@@ -89,7 +89,7 @@ export async function runOvernight(): Promise<Brain> {
   exceptions.sort((x, y) => order.indexOf(x.severity) - order.indexOf(y.severity) || x.rank - y.rank).forEach((e, i) => { e.rank = i + 1; });
 
   const missing: MissingDataRequest[] = [
-    { id: "MD-1", agentId: "tire_program", directorSlug: "maintenance", text: tire.result.answer, ask: "Confirm historical access after the TMT upgrade.", systems: ["tmt"], traceId: tire.trace.id },
+    { id: "MD-1", agentId: "tire_program", directorSlug: "maintenance", text: tire.result.answer, ask: "Confirm history available from the TMT API and planned SQL views.", systems: ["tmt"], traceId: tire.trace.id },
     { id: "MD-2", agentId: "ontime_tracker", directorSlug: "operations", text: detention.result.answer, ask: "Tell me who records detention, or where it lives.", systems: ["mcleod"], traceId: detention.trace.id },
     { id: "MD-3", agentId: "lane_profitability", directorSlug: "pricing", text: argus.result.answer, ask: "Decide whether Argus TPS should be connected.", systems: ["argus"], traceId: argus.trace.id },
   ];

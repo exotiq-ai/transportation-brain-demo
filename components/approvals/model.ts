@@ -8,6 +8,7 @@ import type { FuelResult, LaneSummaryRow, LoadRow, ManifestRow, VehiclePosition 
 import { getTool } from "@/lib/tools/registry";
 import type { Role } from "@/lib/tools/types";
 import type { Approval, Trace } from "@/lib/types";
+import { scenarioFor, type Scenario } from "./scenarios";
 
 export const decisions = {
   pending: "Pending", approved: "Approved", rejected: "Rejected", changes_requested: "Changes requested",
@@ -34,6 +35,7 @@ export interface Request {
   context: string;
   owner: string;
   source: string;
+  scenario?: Scenario;
   department: string;
   caution: string;
   evidence?: Evidence;
@@ -53,7 +55,7 @@ function present(a: Approval, trace?: Trace): Request {
   const p = (a.args ?? {}) as Proposal;
   const request: Request = {
     a, title: a.title, detail: a.change, impact: "Review request", context: a.rationale,
-    owner: actorName(a.agentId), traceId: trace?.id,
+    owner: actorName(a.agentId), traceId: trace?.id, scenario: scenarioFor(a),
     source: a.system ? systemById(a.system)?.name ?? a.system : "Hub manager",
     department: a.directorSlug === "pricing" ? "Pricing" : directorBySlug(a.directorSlug)?.name ?? a.directorSlug,
     caution: "Check the proposed change and source records before deciding.",
@@ -85,20 +87,20 @@ function present(a: Approval, trace?: Trace): Request {
     const terms = quoteImpact(basis, quotes, a.retainedPct);
     const projected = quotes.map(q => quoteImpact(basis, [q], a.retainedPct)?.delta);
     return {
-      ...request, title: `Reprice ${quotes.length} contract lane${quotes.length === 1 ? "" : "s"}`,
+      ...request, title: `Model ${quotes.length} lane rate${quotes.length === 1 ? "" : "s"}`,
       detail: quotes.length === 2 && quotes[0].lane.split(" to ").reverse().join(" to ") === quotes[1].lane
         ? quotes[0].lane.replace(" to ", " ↔ ") : quotes.map(q => direction(q.lane)).join(" · "),
-      impact: terms ? `${money(terms.delta)} / yr` : `${quotes.length} rate changes`,
-      context: terms ? "Est. linehaul revenue" : "Quoted per loaded mile",
-      caution: "Higher quotes can reduce bookings. Review the volume assumption before changing contract rates.",
+      impact: terms ? `${money(terms.delta)} / yr` : `${quotes.length} sample rate${quotes.length === 1 ? "" : "s"}`,
+      context: terms ? `${a.retainedPct ?? 100}% volume retained` : "Per loaded mile",
+      caution: "Confirm current market quotes with an authorized source. Higher prices could reduce bookings below the break-even volume.",
       evidence: {
-        heading: "Contract → proposed rate",
+        heading: "Contract → modeled rate",
         lines: quotes.map((q, i) => ({
           name: direction(q.lane), sub: `${usd2(q.currentRate)} → ${usd2(q.proposedRate)} / loaded mi`,
           value: terms && projected[i] !== undefined ? `${money(projected[i])} / yr` : "",
         })),
         note: terms
-          ? `At ${a.retainedPct ?? 100}% of current volume. Revenue breaks even at ${pct(terms.retention)} retention. This estimate excludes costs.`
+          ? `Revenue breaks even at ${pct(terms.retention)} retention. The model repeats four weeks of loaded miles 13 times and applies the selected volume. Revenue excludes costs.`
           : "Check retained volume and quoted miles before deciding.",
       },
       link: { label: "Pricing model", href: "/directors/pricing" },
@@ -107,11 +109,11 @@ function present(a: Approval, trace?: Trace): Request {
   if (a.toolId === "borderconnect.submitManifest" && p.loadId) {
     const manifest = source<{ manifests: ManifestRow[] }>(trace, "borderconnect.getManifestStatus")?.manifests.find(m => m.loadId === p.loadId);
     return {
-      ...request, title: `File eManifest · ${p.loadId}`, detail: manifest ? `Unit ${manifest.unit} · ${manifest.customer}` : p.crossing ?? a.title,
-      impact: p.crossing ?? manifest?.crossing ?? "Customs filing", context: "Before border arrival",
-      caution: "Release requires human review. Verify the load, tractor and crossing against the filing draft.",
+      ...request, title: `eManifest · ${p.loadId}`, detail: manifest ? `Unit ${manifest.unit} · ${manifest.customer}` : p.crossing ?? a.title,
+      impact: p.crossing ?? manifest?.crossing ?? "Customs filing", context: "Sample draft",
+      caution: "Confirm the filing provider with the customs desk. A match in this example cannot authorize a release.",
       evidence: manifest ? {
-        heading: "BorderConnect draft",
+        heading: "Sample eManifest",
         lines: [
           { name: manifest.loadId, sub: manifest.customer, value: `Unit ${manifest.unit}` },
           { name: direction(manifest.lane), sub: `Updated ${formatDateTime(manifest.updatedAt)}`, value: manifest.status.replaceAll("_", " ") },
@@ -202,6 +204,7 @@ export function matchingRows(rows: Request[], query: string, department: string,
   return rows.filter(r => {
     if (risk && r.a.risk !== risk || department && r.department !== department) return false;
     const text = [r.a.id, r.title, r.a.title, r.detail, r.impact, r.context, r.owner, r.source, r.department,
+      r.scenario && "scenario", r.scenario?.label, r.scenario?.explanation,
       r.a.risk, r.a.rationale, r.a.change, r.evidence?.lines.map(l => l.name).join(" ")].join(" ").toLowerCase();
     return terms.every(t => text.includes(t));
   }).sort((a, b) => {
@@ -234,8 +237,9 @@ export function clipboardText(rows: Request[], range?: Range, fields: Column[] =
     return rows.slice(top, bottom + 1).map(r => tab(fields.slice(left, right + 1).map(key => cell(r, key)))).join("\n");
   }
   return [
-    tab(["ID", "Request", "Details", "Impact", "Context", "Department", "Risk", "Requested", "By", "Destination", "Reason"]),
+    tab(["ID", "Request", "Details", "Impact", "Context", "Department", "Risk", "Requested", "By", "Target system", "Reason", "Scope"]),
     ...rows.map(r => tab([r.a.id, r.title, r.detail, r.impact, r.context, r.department, riskLabel[r.a.risk],
-      formatDateTime(r.a.createdAt), r.owner, r.source, r.a.rationale])),
+      formatDateTime(r.a.createdAt), r.owner, r.source, r.a.rationale,
+      r.scenario ? `Scenario only. ${r.scenario.explanation} ${r.scenario.outcome}` : "Simulation"])),
   ].join("\n");
 }

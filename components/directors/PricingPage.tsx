@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
+import { ScenarioNote } from "@/components/approvals/ScenarioNote";
+import { scenarios } from "@/components/approvals/scenarios";
 import { PricingPortfolio } from "@/components/directors/PricingPortfolio";
 import { AgentPanel } from "@/components/directors/AgentPanel";
 import { Page, RoleNotAllowed } from "@/components/layout/AppShell";
@@ -44,7 +46,7 @@ function PricingWorkspace() {
   const [portfolio, setPortfolio] = useState(false);
   const openTrace = useSession((s) => s.openTrace);
   return (
-    <Page title="Pricing & revenue" sub={`Contracts vs. DAT · Four weeks ending ${dayLabel(-1)}`}
+    <Page title="Pricing & revenue" sub={`Rate scenarios · Four weeks ending ${dayLabel(-1)}`}
       right={data && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-lg:[&>button]:h-11 max-lg:[&>button]:rounded-xl max-sm:[&>button]:flex-1">
         <Button onClick={() => setPortfolio(true)} data-testid="pricing-portfolio-open"><Route className={icon} />Margin by lane</Button>
         <Button onClick={() => openTrace(data.traceId)}><FileSearch className={icon} />Show inputs</Button>
@@ -104,6 +106,7 @@ function PricingBoard({ book }: { book: PricingBook }) {
 
   return (
     <div className="space-y-3 lg:space-y-4" data-demo="pricing" data-testid="pricing-scenario">
+      <ScenarioNote scenario={scenarios.pricing} />
       <Card id="rate-scenario" className="grid min-w-0 scroll-mt-16 lg:grid-cols-[minmax(0,1.7fr)_minmax(288px,1fr)]">
         <div className="min-w-0 px-4 pt-2 lg:p-5 xl:px-6">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -154,12 +157,12 @@ function PricingBoard({ book }: { book: PricingBook }) {
         </div>
         <div className="flex flex-col justify-between gap-2 border-t border-line px-4 pb-4 lg:gap-4 lg:border-t-0 lg:border-l lg:p-5 xl:px-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold"><span className="lg:hidden">Quote as a share of DAT</span><span className="hidden lg:inline">Rate scenario</span></h2>
+            <h2 className="text-sm font-semibold"><span className="lg:hidden">Share of sample DAT rate</span><span className="hidden lg:inline">Rate scenario</span></h2>
             <button className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline max-lg:h-11 lg:text-xs lg:text-muted" onClick={reset}><RotateCcw className="size-3" />Reset</button>
           </div>
           <div>
-            <div className="hidden text-xs font-medium text-muted lg:block">Quote as a share of DAT</div>
-            <div className="-mt-2 grid grid-cols-3 gap-2 lg:mt-2" role="group" aria-label="Quote as a share of DAT">
+            <div className="hidden text-xs font-medium text-muted lg:block">Share of sample DAT rate</div>
+            <div className="-mt-2 grid grid-cols-3 gap-2 lg:mt-2" role="group" aria-label="Share of sample DAT rate">
               {[95, 100, 105].map((v, i) => (
                 <button type="button" key={v} aria-pressed={terms.marketPct === v} onClick={() => setTerms({ ...terms, marketPct: v })}
                   className={cn("rounded-xl border py-1.5 text-[13px] font-medium transition-colors hover:border-accent active:bg-panel-2 lg:rounded-lg lg:py-2 lg:text-xs",
@@ -190,7 +193,7 @@ function PricingBoard({ book }: { book: PricingBook }) {
           <div className="flex flex-wrap items-center justify-between gap-2 max-lg:mt-2">
             <span className="text-[13px] text-muted lg:text-xs">{lanesLabel(eligible.length)} available</span>
             {available.length ? <Button className="max-lg:h-11 max-lg:rounded-xl lg:max-xl:w-full" variant="primary" data-testid="pricing-review" disabled={!eligible.length} onClick={() => setReview(true)}>
-              Review proposal <ArrowRight className={icon} />
+              Review scenario <ArrowRight className={icon} />
             </Button> : <Link href="/approvals" className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline max-lg:min-h-11">View decisions <ArrowRight className={icon} /></Link>}
           </div>
         </div>
@@ -199,9 +202,9 @@ function PricingBoard({ book }: { book: PricingBook }) {
       {receipt && receiptApproval && (
         <div role="status" className="flex flex-wrap items-center gap-x-3 rounded-xl border border-good/25 bg-good-soft px-4 pt-3 pb-1 text-[13px] text-good lg:gap-3 lg:rounded-lg lg:pb-3">
           <CheckCircle2 className="size-4" />
-          <span className="flex-1 max-lg:basis-[calc(100%-2rem)]"><b>{receipt.id}</b> · {receiptApproval.status.replaceAll("_", " ")}. No rates changed.</span>
+          <span className="flex-1 max-lg:basis-[calc(100%-2rem)]"><b>{receipt.id}</b> · {receiptApproval.status.replaceAll("_", " ")} in simulation. No rates changed.</span>
           <button className="font-medium hover:underline max-lg:min-h-11" onClick={() => openTrace(receipt.traceId)}>Show work</button>
-          <Link className="flex items-center font-medium hover:underline max-lg:ml-auto max-lg:min-h-11" href="/approvals">Open approvals →</Link>
+          <Link className="flex items-center font-medium hover:underline max-lg:ml-auto max-lg:min-h-11" href={`/approvals?review=${receipt.id}`}>Open scenario →</Link>
         </div>
       )}
 
@@ -209,7 +212,7 @@ function PricingBoard({ book }: { book: PricingBook }) {
         <div className="flex flex-wrap items-center justify-between gap-1 px-4 pt-4 lg:gap-3 lg:px-5 lg:pb-4">
           <div className="max-lg:w-full">
             <h2 className="text-base font-semibold lg:text-sm">Premium lanes</h2>
-            <p className="mt-0.5 text-xs text-muted">Above {k.minOnTime}% on time and below {k.maxRateIndex}% of market.<span className="hidden lg:inline"> Click a lane for customer detail.</span></p>
+            <p className="mt-0.5 text-xs text-muted">Above {k.minOnTime}% on time and below {k.maxRateIndex}% of the sample rate.<span className="hidden lg:inline"> Click a lane for customer detail.</span></p>
           </div>
           {compact && <label className="flex min-h-11 items-center gap-2 text-[13px] font-medium">
             <input type="checkbox" aria-label="Select all premium lanes" checked={complete}
@@ -239,7 +242,7 @@ function PricingBoard({ book }: { book: PricingBook }) {
                         </span>
                         <span className="flex flex-wrap items-center justify-between gap-x-1 text-xs text-muted">
                           <span>{usd2(l.revenuePerMile)} → {usd2(l.proposedRate)}/mi</span>
-                          {draft ? <span className="font-medium capitalize">{draft.status.replaceAll("_", " ")}</span> : <span>{pct(l.onTime4wk)} on time</span>}
+                          {draft ? <span className="font-medium">{draft.status === "approved" ? "Simulated approval" : "In review"}</span> : <span>{pct(l.onTime4wk)} on time</span>}
                         </span>
                       </span>
                       <ChevronRight className="size-4 shrink-0 text-muted" />
@@ -267,7 +270,7 @@ function PricingBoard({ book }: { book: PricingBook }) {
                     onChange={() => setSelected(complete ? [] : all)} className="size-3.5 cursor-pointer align-middle accent-accent" />
                 </th>
                 <th className="text-left">Contract lane</th>
-                <th>On time</th><th className="hidden xl:table-cell">Rate index</th><th>Current</th><th>DAT / mi</th><th>Quote / mi</th>
+                <th>On time</th><th className="hidden xl:table-cell">Rate index</th><th>Current</th><th>Sample / mi</th><th>Quote / mi</th>
                 <th>Annual change</th><th aria-label="Details" />
               </tr>
             </thead>
@@ -285,7 +288,7 @@ function PricingBoard({ book }: { book: PricingBook }) {
                       <button className={cn("inline-flex items-center gap-1.5 font-medium group-hover:text-accent", on && "text-ink")} aria-label={`Inspect ${l.lane}`}>
                         {l.originHub} <ArrowRight className="size-3.5 text-muted" /> {l.destination}
                       </button>
-                      {draft && <span title={draft.id} className="ml-2 inline-block rounded bg-panel-2 px-1.5 py-0.5 text-[10px] font-medium text-muted capitalize">{draft.status}</span>}
+                      {draft && <span title={draft.id} className="ml-2 inline-block rounded bg-panel-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">{draft.status === "approved" ? "Simulated approval" : "In review"}</span>}
                     </td>
                     <td>{pct(l.onTime4wk)}</td>
                     <td className="hidden xl:table-cell">{l.rateIndex.toFixed(1)}</td>
@@ -301,12 +304,12 @@ function PricingBoard({ book }: { book: PricingBook }) {
         </div>}
         <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-4 py-3 text-xs text-muted lg:px-5">
           <SystemChip id="mcleod" /><SystemChip id="dat" /><SystemChip id="onprem_sql" />
-          <span className="lg:ml-auto">Full market gap before rounding · <b className="font-semibold text-ink">{usd(book.marketGap)}/yr</b></span>
+          <span className="lg:ml-auto">Gap to sample rates before rounding · <b className="font-semibold text-ink">{usd(book.marketGap)}/yr</b></span>
         </div>
       </Card>
 
       <div className="flex flex-wrap items-start justify-between gap-4 text-xs text-muted">
-        <p className="max-w-2xl leading-relaxed">Quotes round to cents. Annual projections repeat four weeks of loaded miles 13 times. Estimated margin uses the fleet’s {usd2(book.cpm)}/mi month-to-date cost on all miles, including empty trips. Costs stay fixed if volume falls.</p>
+        <p className="max-w-2xl leading-relaxed">Quotes round to cents. Annual projections repeat four weeks of loaded miles 13 times. The sample cost ledger puts month-to-date costs at {usd2(book.cpm)}/mi across all miles, including empty trips. Costs stay fixed if volume falls.</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {directorBySlug("pricing")?.agents.map((a) => <button key={a.id} className="inline-flex items-center gap-1 hover:text-accent max-lg:min-h-11 max-lg:text-[13px]" onClick={() => setAgent(a.id)}>{a.name}<ArrowUpRight className="size-3" /></button>)}
         </div>
@@ -407,7 +410,7 @@ function LanePanel({ quote, included, toggle, onClose }: { quote: LaneQuote; inc
             <SystemChip id="dat" />
           </div>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3.5 bg-accent" />Market {usd2(quote.marketRate)}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3.5 bg-accent" />Sample DAT {usd2(quote.marketRate)}</span>
             <span className="inline-flex items-center gap-1.5"><span className="w-3.5 border-t border-dashed border-muted" />Current {usd2(quote.revenuePerMile)}</span>
             <span className="font-semibold">Quote {usd2(quote.proposedRate)}</span>
           </div>
@@ -418,7 +421,7 @@ function LanePanel({ quote, included, toggle, onClose }: { quote: LaneQuote; inc
                 <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={18} />
                 <YAxis width={43} tick={axis} tickLine={false} axisLine={false} domain={["auto", "auto"]} tickFormatter={(v) => usd2(Number(v))} />
                 <ReferenceLine y={quote.revenuePerMile} ifOverflow="extendDomain" stroke="var(--muted)" strokeDasharray="4 3" />
-                <Line name="DAT" dataKey="market" stroke="var(--accent)" strokeWidth={2.25} type="monotone" dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+                <Line name="Sample DAT" dataKey="market" stroke="var(--accent)" strokeWidth={2.25} type="monotone" dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
                 <Tooltip contentStyle={{ background: "var(--panel)", borderColor: "var(--line)", borderRadius: 8, fontSize: 12 }} formatter={(v) => usd2(Number(v))} labelFormatter={(v) => `Week ending ${v}`} />
               </LineChart>
             </ResponsiveContainer>
@@ -427,7 +430,7 @@ function LanePanel({ quote, included, toggle, onClose }: { quote: LaneQuote; inc
         <section className="rounded-lg border border-line px-4 py-1 text-[13px]">
           {[
             ["Practical route · PC Miler", data ? `${num(data.miles)} mi` : "…"],
-            ["Rate index · market = 100", quote.rateIndex.toFixed(1)],
+            ["Rate index · sample = 100", quote.rateIndex.toFixed(1)],
             ["Empty miles · 4 weeks", pct(quote.emptyPct4wk)],
             ["Annual revenue", `${usd(quote.baseline)} → ${usd(quote.projected)}`],
             ["Estimated annual operating cost", usd(quote.annualCost)],
@@ -470,24 +473,26 @@ function ReviewPanel({ scenario, terms, excluded, onClose, onQueued }: {
     try {
       const receipt = await queuePrices(role, scenario.included.map((l) => l.laneId), terms);
       onQueued(receipt);
-      toast.success(`${receipt.id} queued for approval. Nothing was sent.`);
+      toast.success(`${receipt.id} queued for simulated review. No rates changed.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not queue the proposal.");
       setBusy(false);
     }
   };
   return (
-    <Sheet open onOpenChange={(v) => !v && onClose()} title="Review rate proposal" testId="pricing-proposal"
-      description={`${terms.marketPct}% of DAT · ${terms.retainedPct}% of volume retained`}>
+    <Sheet open onOpenChange={(v) => !v && onClose()} title="Review rate scenario" testId="pricing-proposal"
+      description={`${terms.marketPct}% of sample DAT · ${terms.retainedPct}% of volume retained`}>
       <div className="space-y-4 p-4 lg:space-y-5 lg:p-5">
+        <ScenarioNote scenario={scenarios.pricing} />
         {excluded > 0 && <p className="rounded-lg border border-line bg-panel-2 p-3 text-[13px] text-ink-2">
-          Excluding {lanesLabel(excluded)} with pending or approved changes. The figures below cover only this proposal.
+          Excluding {lanesLabel(excluded)} already in review or approved in the simulation. Figures cover only the remaining lanes.
         </p>}
         <div>
           <div className={caption}>Annual change for {lanesLabel(scenario.included.length)}</div>
           <div className={cn("mt-1 text-3xl font-semibold tracking-tight", scenario.delta < 0 && "text-bad")}>{moneyChange(scenario.delta)}</div>
           <FleetPace scenario={scenario} review />
           <div className="mt-1 text-[13px] text-muted">Est. margin {pct(scenario.oldMargin)} → {pct(scenario.newMargin)} · Break-even at {pct(scenario.breakEven)}</div>
+          <p className="mt-2 text-xs leading-relaxed text-muted">Annual linehaul for these lanes moves from {usd(scenario.baseline)} to {usd(scenario.projected)}. The model repeats four weeks of mileage 13 times and holds costs fixed at {usd(scenario.cost)}.</p>
         </div>
         <ul className="divide-y divide-line border-y border-line">
           {scenario.included.map((l) => (
@@ -504,11 +509,11 @@ function ReviewPanel({ scenario, terms, excluded, onClose, onQueued }: {
           </div>
         )}
         <p className="flex gap-2 text-[13px] text-ink-2">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />This creates a simulated McLeod request for the CEO. Rates stay unchanged and no customer receives a message.
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />The CEO can review this scenario in Approvals. McLeod and customers receive nothing.
         </p>
         <div className="flex flex-wrap justify-end gap-2 max-lg:[&>button]:h-11 max-lg:[&>button]:rounded-xl max-lg:[&>button]:px-3">
           <Button disabled={busy} onClick={onClose}>Back<span className="hidden lg:inline">to scenario</span></Button>
-          <Button data-testid="pricing-queue" disabled={busy || !scenario.included.length} variant="primary" onClick={queue}>Queue for approval <ArrowRight className={icon} /></Button>
+          <Button data-testid="pricing-queue" disabled={busy || !scenario.included.length} variant="primary" onClick={queue}>Queue simulation <ArrowRight className={icon} /></Button>
         </div>
       </div>
     </Sheet>

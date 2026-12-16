@@ -27,14 +27,20 @@ describe("tool registry", () => {
     const r = await callTool("nope.nothing", {}, ctx());
     expect(r.status).toBe("error");
   });
-  it("denies payroll for VP Operations and allows department totals for the CEO", async () => {
-    const vp = await callTool("contpaqi.getPayrollSummary", {}, ctx("vp_operations"));
-    expect(vp.status).toBe("denied");
-    expect(vp.data).toBeUndefined();
-    expect(vp.message).toMatch(/restricted/i);
-    const ceo = await callTool<object, { departments: Record<string, unknown>[] }>("contpaqi.getPayrollSummary", {}, ctx("ceo"));
-    expect(ceo.status).toBe("ok");
-    for (const d of ceo.data!.departments) expect(Object.keys(d).sort()).toEqual(["department", "headcount", "total"]);
+  it.each(["ceo", "vp_operations"] as const)("blocks the payroll connector before a read for %s", async (role) => {
+    const toolId = "contpaqi.getPayrollSummary";
+    const tool = listTools().find((t) => t.id === toolId)!;
+    expect(tool.allowedRoles).toEqual([]);
+    expect(tool.access).toBe("read");
+    expect(tool.sensitivity).toBe("restricted");
+    const result = await callTool(toolId, {}, ctx(role));
+    expect(result.status).toBe("denied");
+    expect(result.data).toBeUndefined();
+    expect(result.message).toMatch(/Payroll role/);
+    expect(result.approvalId).toBeUndefined();
+    expect(useAuditStore.getState().events).toMatchObject([
+      { role, toolId, callId: result.callId, result: "denied", detail: result.message },
+    ]);
   });
   it("every write tool is queued for approval and never runs", async () => {
     const writes = listTools().filter((t) => t.access === "write");
@@ -61,7 +67,7 @@ describe("tool registry", () => {
   it("one TMT call is degraded with its reason", async () => {
     const r = await callTool("tmt.getTireHistory", {}, ctx());
     expect(r.status).toBe("degraded");
-    expect(r.message).toBe("Upgrade scheduled for January. Tire history limited to 90 days.");
+    expect(r.message).toBe("Tire history limited to 90 days in this sample. Verify API and SQL coverage.");
     const ok = await callTool("tmt.getWorkOrders", {}, ctx());
     expect(ok.status).toBe("ok");
   });

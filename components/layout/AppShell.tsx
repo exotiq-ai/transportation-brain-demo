@@ -198,8 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href="/systems"
             className="mb-3 flex items-center gap-2 text-xs font-medium text-ink-2 hover:text-accent"
           >
-            <span className="size-1.5 rounded-full bg-teal-500" />
-            {config.systems.filter((s) => s.access !== "not_connected").length} source systems
+            Source map · Dec 10
             <ArrowUpRight className="ml-auto size-3.5 text-muted" />
           </Link>
           <div data-testid="company-name" className="mb-2 truncate text-xs font-semibold text-muted">

@@ -57,7 +57,7 @@ describe("fleet telemetry and the simulated tool explorer", () => {
     ]);
     expect(fuel.get("1")).toEqual({ gallons: 3, spend: 12.51 });
   });
-  it("exercises every read, keeps the TMT limit, and denies VP payroll", async () => {
+  it("exercises every read, keeps the TMT limit, and denies payroll for both demo roles", async () => {
     const before = useApprovalsStore.getState().approvals.length;
     expect(Object.keys(samples).sort()).toEqual(
       listTools()
@@ -66,13 +66,20 @@ describe("fleet telemetry and the simulated tool explorer", () => {
         .sort(),
     );
     for (const id of Object.keys(samples)) {
+      if (id === "contpaqi.getPayrollSummary") {
+        for (const role of ["ceo", "vp_operations"] as const) {
+          const denied = await inspectSource(id, role);
+          expect(denied.calls[0].status).toBe("denied");
+          expect(denied.calls[0].data).toBeUndefined();
+          expect(denied.denied).toBeDefined();
+          expect(denied.table).toBeUndefined();
+        }
+        continue;
+      }
       const trace = await inspectSource(id, "ceo");
       expect(trace.calls[0].status).toBe(id === "tmt.getTireHistory" ? "degraded" : "ok");
       expect(trace.calls[0].data).toBeDefined();
     }
-    const vp = await inspectSource("contpaqi.getPayrollSummary", "vp_operations");
-    expect(vp.calls[0].data).toBeUndefined();
-    expect(vp.denied).toBeDefined();
     await expect(inspectSource("mcleod.requestCheckIn", "ceo")).rejects.toThrow("No read sample");
     expect(useApprovalsStore.getState().approvals).toHaveLength(before);
   });

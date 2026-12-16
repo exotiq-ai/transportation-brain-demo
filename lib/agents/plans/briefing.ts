@@ -34,9 +34,9 @@ export const liftPlan: Plan = async (ctx) => {
   const model = priceScenario(book, ids, { marketPct: 100, retainedPct: 100 });
   const { min, max } = config.kpis.revenueLift;
   return {
-    answer: `Matching DAT on **${ids.length} premium lanes** adds **${usd(model.delta)} a year** at unchanged volume. That’s ${signed(model.laneLift, 1, "%")} on these lanes but **${signed(model.fleetLift, 2, "%")} fleetwide** against the ${min}–${max}% goal.\n` +
+    answer: `Matching **sample DAT rates** on **${ids.length} premium lanes** adds **${usd(model.delta)} a year** at unchanged volume. That’s ${signed(model.laneLift, 1, "%")} on these lanes but **${signed(model.fleetLift, 2, "%")} fleetwide** against the ${min}–${max}% goal.\n` +
       `Estimated lane margin moves from ${pct(model.oldMargin)} to ${pct(model.newMargin)}. Revenue breaks even at about ${pct(model.breakEven)} of current volume. Here’s the remaining gap across the other ${model.remainingLanes} lanes.`,
-    reasoning: "I matched four weeks of McLeod service to DAT benchmarks, rounded proposed rates to cents and annualized loaded miles over 52 weeks. I applied the current fleet cost per total mile to both loaded and empty miles. Fleet lift divides the added revenue by revenue from all lanes.",
+    reasoning: "I matched four weeks of McLeod service to sample DAT benchmarks, rounded proposed rates to cents and annualized loaded miles over 52 weeks. I applied the current fleet cost per total mile to both loaded and empty miles. Fleet lift divides the added revenue by revenue from all lanes.",
     table: {
       columns: ["Fleet goal", "Annual gap", "Extra per loaded mile"], align: ["left", "right", "right"],
       rows: model.gaps.map(g => [pct(g.goal, 0), usd(g.shortfall), g.perMile === undefined ? "—" : usd2(g.perMile)]),
@@ -108,7 +108,7 @@ export const borderPlan = (loadId?: string): Plan => async (ctx) => {
     answer: (loadId ? `**${loadId} · ${status(rows[0])}** for ${rows[0].customer}.` :
       `**${open.length} of ${rows.length} cross-border loads** still need a filing. ${ready.length} drafts match dispatch and telematics, and ${missingDraft.length} have no draft. ${rows.length - open.length} are accepted.`) +
       "\nThis was a status check. No filing or approval request was sent.",
-    reasoning: "I checked BorderConnect records against the McLeod load, unit, customer and crossing, then verified the active load on each unit in Samsara. Open items are sorted by delivery ETA. These are document checks, not border wait-time predictions.",
+    reasoning: "BorderConnect access is unconfirmed. I checked simulated records against the McLeod load, unit, customer and crossing, then verified the active load on each unit in Samsara. Open items are sorted by delivery ETA. These are document checks, not border wait-time predictions.",
     table: focus.length ? { columns: ["Load", "Unit", "Manifest", "ETA · ET"], rows: focus.map(r => [r.loadId, r.unit, status(r), r.load ? formatDateTime(r.load.deliverAt) : "Unconfirmed"]) } : undefined,
     links: [{ label: "Map border loads", href: "/fleet?status=border" }, ...(canSeeDirector(ctx.role, "crossborder") ? [{ label: "Open border desk", href: first ? `/directors/crossborder?load=${first.loadId}` : "/directors/crossborder" }] : []),
       ...(first ? [track(first.unit)] : [])],
@@ -124,7 +124,7 @@ export const spendPlan: Plan = async (ctx) => {
   if (!fuel.data || !tolls.data || !plan.data) return missing("fuel and toll spending");
   const { summary, flags } = fuel.data;
   return {
-    answer: `WEX recorded **${usd(summary.spend)} in fuel** and PrePass recorded **${usd(tolls.data.totalTolls)} in tolls** over the last seven days.\n` +
+    answer: `The last seven days show **${usd(summary.spend)} in sample WEX fuel** and **${usd(tolls.data.totalTolls)} in illustrative tolls**. PrePass is outside production.\n` +
       `That covers ${num(summary.gallons)} gallons at ${usd2(summary.avgPricePerGallon)} per gallon. Xpert Fuel reports **${pct(plan.data.fleetPct)}** compliance with the fuel plan. ${flags.length ? "Check the flagged receipts before drawing conclusions." : ""}`,
     reasoning: "I read the last seven full days of fuel purchases and tolls and checked the latest fuel-plan report. The ledger already includes these costs, so I did not add them to operating expense again.",
     links: [{ label: "Open finance", href: "/directors/finance" }, { label: "See cost per mile", href: "/directors/operations?tab=cost#kpis" }],

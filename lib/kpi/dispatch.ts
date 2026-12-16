@@ -4,10 +4,26 @@ import { config } from "@/lib/config";
 import { emptyMileCost, sum, workforce105 } from "@/lib/kpi";
 import type { CapacityPoint, CostBreakdown } from "@/lib/kpi/derive";
 import { dateStrToDay, dayStart } from "@/lib/time";
-import type { LoadRow } from "@/lib/tools/catalog";
+import type { LoadRow, VehiclePosition } from "@/lib/tools/catalog";
 import type { WorkOrder } from "@/lib/types";
 
 const target = config.kpis.workforce105.target;
+
+// A shop hold may be modeled once. A matched hold is never a release.
+export function matchedHolds(
+  orders: WorkOrder[],
+  positions: Pick<VehiclePosition, "unit" | "hubId" | "status" | "currentLoadId">[],
+) {
+  const seen = new Set<string>();
+  return orders.filter((order) => {
+    const matches = positions.filter((v) => v.unit === order.unit);
+    const v = matches[0];
+    if (!order.outOfService || seen.has(order.unit) || matches.length !== 1 ||
+        v.hubId !== order.hubId || v.status !== "in_shop" || v.currentLoadId) return false;
+    seen.add(order.unit);
+    return true;
+  });
+}
 
 export function spareLoads(point: CapacityPoint) {
   return Math.max(0, point.capacityLoads - Math.ceil(target * point.demandLoads / 100));

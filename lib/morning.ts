@@ -137,7 +137,7 @@ export function morning(
         measure: "High risk",
         tone: "bad",
         action: "Check draft",
-        note: "Cross-border",
+        note: "BorderConnect · Unconfirmed",
         context: match
           ? "Unit " +
             u.unit +
@@ -158,7 +158,7 @@ export function morning(
           title: "Reprice " + changes.length + (changes.length === 1 ? " contract lane?" : " contract lanes?"),
           measure: (q.delta > 0 ? "+" : "") + formatPace(q.delta) + "/yr",
           tone: q.delta > 0 ? "good" : "warn",
-          note: a.risk === "high" ? "Pricing · High risk" : "Pricing",
+          note: a.risk === "high" ? "Sample DAT · High risk" : "Pricing · Sample DAT",
           context: a.seeded
             ? "Both lanes exceed 98% on time. The estimate assumes full volume. Keep " +
               pct(q.retention) +

@@ -2,7 +2,8 @@
 import { Eye, Lock, PenLine, Timer } from "lucide-react";
 import { SystemChip } from "@/components/shared/bits";
 import { Sheet } from "@/components/ui";
-import { agentById, directorBySlug } from "@/lib/config";
+import { agentById, directorBySlug, systemById } from "@/lib/config";
+import { getTool } from "@/lib/tools/registry";
 import { useAuditStore } from "@/lib/store/audit";
 import { useSession } from "@/lib/store/session";
 import { formatDateTime } from "@/lib/time";
@@ -20,9 +21,17 @@ export function AgentPanel({ agentId, onClose }: { agentId: string | null; onClo
   const traces = useAuditStore((s) => s.traces);
   const openTrace = useSession((s) => s.openTrace);
   const role = useSession((s) => s.role);
-  const accessible = Object.values(traces).filter((t) => role === "ceo" || t.role === role);
-  const direct = accessible.filter((t) => t.actor === agentId);
-  const findings = (direct.length ? direct : accessible.filter((t) => t.actor === agent?.directorSlug + "_director"))
+  const accessible = Object.values(traces).filter(
+    (t) => (role === "ceo" || t.role === role) &&
+      t.calls.every(c => c.status === "denied" || getTool(c.toolId)?.allowedRoles.includes(role)),
+  );
+  const direct = accessible.filter(t =>
+    t.actor === agentId || (agent?.restricted && t.calls.some(
+      c => c.status === "denied" && agent.systems.includes(c.system),
+    )),
+  );
+  // A restricted agent may show its own access checks, never the department’s unrelated financial results.
+  const findings = (direct.length || agent?.restricted ? direct : accessible.filter((t) => t.actor === agent?.directorSlug + "_director"))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 3);
   return (
@@ -51,12 +60,21 @@ export function AgentPanel({ agentId, onClose }: { agentId: string | null; onClo
             <p className="mt-1">{agent.cadence}</p>
           </div>
           <div>
-            <div className="text-[11px] font-semibold tracking-wide text-muted uppercase">Systems it reads</div>
+            <div className="text-[11px] font-semibold tracking-wide text-muted uppercase">Source systems</div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {agent.systems.map((s) => (
                 <SystemChip key={s} id={s} />
               ))}
             </div>
+            {agent.systems.map((id) => {
+              const note = systemById(id)?.note;
+              return note && (
+                <p key={id} className="mt-2 flex items-start gap-1.5 text-[13px] text-muted">
+                  {agent.restricted && <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
+                  {note}
+                </p>
+              );
+            })}
           </div>
           <div>
             <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
@@ -64,16 +82,10 @@ export function AgentPanel({ agentId, onClose }: { agentId: string | null; onClo
               Can it write?
             </div>
             <p className="mt-1">{agent.canWrite ? agent.writeNote : "No. Read only."}</p>
-            {agent.restricted && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-xs">
-                <Lock aria-hidden className="h-3.5 w-3.5" />
-                Restricted data. CEO role only, department totals only.
-              </p>
-            )}
           </div>
           <div>
             <div className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-              {direct.length ? "Last findings" : "Department findings"}
+              {agent.restricted ? "Access checks" : direct.length ? "Last findings" : "Department findings"}
             </div>
             {findings.length ? (
               <ul className="mt-1.5 space-y-2">
@@ -96,7 +108,9 @@ export function AgentPanel({ agentId, onClose }: { agentId: string | null; onClo
               </ul>
             ) : (
               <p className="mt-1 text-muted">
-                No recorded runs in this session. Open the department workspace to inspect its latest records.
+                {agent.restricted
+                  ? "No payroll checks yet. Neither demo role has Payroll access."
+                  : "No recorded runs in this session. Open the department workspace to inspect its latest records."}
               </p>
             )}
           </div>

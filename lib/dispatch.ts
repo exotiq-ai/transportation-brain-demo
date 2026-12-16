@@ -5,10 +5,10 @@ import { sessionNow } from "@/lib/clock";
 import { config } from "@/lib/config";
 import { pct } from "@/lib/format";
 import { capacityView, weeklySeries, type CapacityPoint } from "@/lib/kpi/derive";
-import { capacityScenario, type CapacityChoices } from "@/lib/kpi/dispatch";
+import { capacityScenario, matchedHolds, type CapacityChoices } from "@/lib/kpi/dispatch";
 import { useApprovalsStore } from "@/lib/store/approvals";
 import { dayToDateStr, formatDate } from "@/lib/time";
-import type { AvailabilityRow, DemandRow, DieselRow, FuelResult, LaneSummaryRow, LoadRow, ScheduleChangeRow } from "@/lib/tools/catalog";
+import type { AvailabilityRow, DemandRow, DieselRow, FuelResult, LaneSummaryRow, LoadRow, ScheduleChangeRow, VehiclePosition } from "@/lib/tools/catalog";
 import { callTool, registryRng } from "@/lib/tools/registry";
 import type { Role } from "@/lib/tools/types";
 import type { Approval, WorkOrder } from "@/lib/types";
@@ -37,7 +37,12 @@ export async function loadReturns(role: Role, hubId: string) {
 }
 
 export async function loadShop(role: Role, hubId: string) {
-  return query<{ workOrders: WorkOrder[] }>(role, "capacity_planner", "tmt.getWorkOrders", { hubId, outOfServiceOnly: true });
+  const { workOrders } = await query<{ workOrders: WorkOrder[] }>(role, "capacity_planner", "tmt.getWorkOrders", { hubId, outOfServiceOnly: true });
+  const units = [...new Set(workOrders.map((order) => order.unit))];
+  const { vehicles } = units.length
+    ? await query<{ vehicles: VehiclePosition[] }>(role, "capacity_planner", "samsara.getVehicleLocations", { units })
+    : { vehicles: [] };
+  return { workOrders: matchedHolds(workOrders, vehicles), reported: units.length };
 }
 
 export async function loadDiesel(role: Role) {
@@ -87,6 +92,13 @@ export async function proposeCapacity(role: Role, recipient: CapacityPoint, choi
       if (!hub || !maintenance.data) throw new Error("The forecast is incomplete. Refresh before submitting.");
       const plan = capacityScenario(points, hub, maintenance.data.workOrders, choices);
       if (!plan.balanced) throw new Error("Adjust capacity to match the target before submitting.");
+      if (plan.selection.units.length) {
+        const locations = await ctx.call<{ vehicles: VehiclePosition[] }>("samsara.getVehicleLocations", { units: plan.selection.units });
+        const matched = matchedHolds(maintenance.data.workOrders, locations.data?.vehicles ?? []);
+        if (plan.selection.units.some((unit) => !matched.some((o) => o.unit === unit))) {
+          throw new Error("Check the selected units with the shop. TMT and Samsara do not agree. No plan was queued.");
+        }
+      }
       if (activeProposal(useApprovalsStore.getState().approvals, hub)) throw new Error("A plan already exists for this hub and week.");
 
       const donors = plan.sources.filter((s) => s.loads);
@@ -95,7 +107,7 @@ export async function proposeCapacity(role: Role, recipient: CapacityPoint, choi
         sources: donors.map((s) => ({ hub: s.hub, loads: s.loads })),
       };
       const rationale = `${hub.hub} moves from ${pct(hub.pct)} to ${pct(plan.projected)} of contracted demand. ${plan.incoming} load slots come from other hubs and ${plan.restored} from the shop. ` +
-        (plan.restored ? "Contingent on maintenance clearing the listed units by Monday. " : "") +
+        (plan.restored ? "TMT holds match Samsara. Maintenance must still confirm Monday releases. " : "") +
         "Dispatch must confirm driver hours and routes before any reassignment.";
       const request = await ctx.call(capacityTool, args, {
         approval: { directorSlug: "operations", title: `Cover ${hub.gapLoads} additional load slots at ${hub.hub}`, rationale, risk: "medium" },

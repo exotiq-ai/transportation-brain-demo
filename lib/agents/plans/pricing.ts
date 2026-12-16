@@ -32,13 +32,13 @@ export async function loadPricing(role: Role) {
   requirePricing(role);
   let book: PricingBook | undefined;
   const { trace } = await runPlan({
-    role, actor, trigger: "Which lanes can support a premium rate?",
+    role, actor, trigger: "Which lanes qualify under the sample DAT scenario?",
     plan: async (ctx) => {
       book = await readBook(ctx);
       const k = config.kpis.premiumLane;
       return {
-        reasoning: `I multiplied four weeks of fleet linehaul sales by 13 to estimate a 52-week baseline, then compared McLeod service with DAT rates. I kept lanes above ${k.minOnTime}% on time and below ${k.maxRateIndex}% of market. I multiplied the gap per loaded mile by 52 weeks of average volume. Margin estimates use ${usd2(book.cpm)} per mile from the month-to-date fleet ledger, including empty miles.`,
-        answer: `Fleet linehaul is running at **${usd(book.annualFleetRevenue)} annualized**. ${book.lanes.length} lanes qualify. Matching the unrounded market benchmark would add **${usd(book.marketGap)}** in annual revenue at unchanged volume. Individual quotes round to the nearest cent.`,
+        reasoning: `I multiplied four weeks of fleet linehaul sales by 13 to estimate a 52-week baseline. I kept lanes above ${k.minOnTime}% on time and below ${k.maxRateIndex}% of the sample DAT rate. I multiplied the gap per loaded mile by 52 weeks of average volume. Margin estimates use ${usd2(book.cpm)} per mile from the sample month-to-date ledger, including empty miles.`,
+        answer: `**DAT sample only.** The December map places DAT outside production. Fleet linehaul runs at **${usd(book.annualFleetRevenue)} annualized**. Matching the sample rates on ${book.lanes.length} lanes would add **${usd(book.marketGap)}** in annual revenue at unchanged volume, before rounding quotes to cents.`,
       };
     },
   });
@@ -46,7 +46,7 @@ export async function loadPricing(role: Role) {
   return { book, traceId: trace.id };
 }
 
-// An existing approval remains authoritative until rejected or returned for revision.
+// Keep each lane in one simulation until its reviewer rejects it or requests changes.
 export function coveredLanes(approvals: Approval[]) {
   const covered = new Map<string, Approval>();
   for (const approval of approvals) {
@@ -63,7 +63,7 @@ export async function queuePrices(role: Role, selected: string[], terms: Pricing
     throw new Error("Choose a rate scenario and retain 80–100% of volume.");
   }
   const { trace } = await runPlan({
-    role, actor, trigger: "Draft a change to premium lane rates", instant: true,
+    role, actor, trigger: "Model premium lane rates against sample DAT quotes", instant: true,
     plan: async (ctx) => {
       const book = await readBook(ctx);
       const blocked = coveredLanes(useApprovalsStore.getState().approvals);
@@ -72,7 +72,7 @@ export async function queuePrices(role: Role, selected: string[], terms: Pricing
       if (!included.length || included.length !== selected.length || included.some((l) => blocked.has(l.laneId))) {
         throw new Error("These lanes are no longer available. Check the approval queue.");
       }
-      const rationale = `Quote ${terms.marketPct}% of DAT, rounded to cents. At ${terms.retainedPct}% of current volume, annual revenue would change by ${usd(scenario.delta)}. Estimated margin moves from ${pct(scenario.oldMargin)} to ${pct(scenario.newMargin)}.`;
+      const rationale = `At ${terms.marketPct}% of sample DAT rates rounded to cents and ${terms.retainedPct}% of current volume, annual linehaul would move from ${usd(scenario.baseline)} to ${usd(scenario.projected)}. With costs fixed at ${usd(scenario.cost)}, estimated margin moves from ${pct(scenario.oldMargin)} to ${pct(scenario.newMargin)}.`;
       const request = await ctx.call(write, {
         changes: included.map((l) => ({ laneId: l.laneId, lane: l.lane, currentRate: l.revenuePerMile, proposedRate: l.proposedRate })),
       }, {
@@ -80,10 +80,10 @@ export async function queuePrices(role: Role, selected: string[], terms: Pricing
       });
       if (!request.approvalId) throw new Error(request.message ?? "Unable to queue rate changes.");
       return {
-        reasoning: `${rationale} This extrapolates four weeks of miles over 52 weeks at the proposed rates, holding mileage costs fixed. Only lanes without pending or approved changes are included.`,
-        answer: `**${request.approvalId}** is waiting for review. No rates changed and no customers were contacted.`,
+        reasoning: `${rationale} The model repeats four weeks of loaded miles 13 times. It excludes lanes with pending or approved simulations.`,
+        answer: `**${request.approvalId}** models an annual revenue change of **${usd(scenario.delta)}** on ${included.length} ${included.length === 1 ? "lane" : "lanes"}. This scenario uses sample DAT rates. No rates changed and no customers were contacted.`,
         table: {
-          columns: ["Lane", "Current", "Proposed", "Annual change"], align: ["left", "right", "right", "right"],
+          columns: ["Lane", "Current", "Modeled", "Annual change"], align: ["left", "right", "right", "right"],
           rows: included.map((l) => [l.lane, usd2(l.revenuePerMile), usd2(l.proposedRate), usd(l.delta)]),
         },
       };

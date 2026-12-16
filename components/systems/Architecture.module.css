@@ -407,3 +407,209 @@
   color: var(--muted);
   background: var(--panel-2);
 }
+
+.current {
+  --next-path: #00859b;
+  --indirect: #9d54d4;
+}
+.current .caption[data-stage="prodTitle"] {
+  color: var(--good);
+}
+.current .caption[data-stage="offTitle"] {
+  color: var(--warn);
+}
+.current .caption[data-stage="nextTitle"] {
+  color: var(--next-path);
+}
+.current .caption[data-stage="requestsTitle"] {
+  color: var(--bad);
+}
+.current .node[data-stage="production"] {
+  --node-edge: var(--good);
+}
+.current .node[data-stage="indirect"] {
+  --node-edge: var(--indirect);
+}
+.current .node[data-stage="off"] {
+  --node-edge: var(--warn);
+}
+.current .node[data-stage="next"] {
+  --node-edge: var(--next-path);
+}
+.current .node[data-stage="request"] {
+  --node-edge: var(--bad);
+}
+.current .system {
+  border-color: color-mix(in srgb, var(--node-edge) 66%, var(--line));
+  padding: 0 10px;
+  gap: 8px;
+}
+.current .node[data-stage="next"] {
+  gap: 6px;
+  padding-inline: 8px;
+}
+.current .node[data-stage="next"] .identity strong {
+  font-size: 15px;
+}
+.current .icons {
+  gap: 8px;
+}
+.current .node.sensitive {
+  color: var(--ink);
+  background: var(--panel);
+}
+.current .node.sensitive svg {
+  color: var(--muted);
+}
+.current .node[data-item="Grok"],
+.current .node[data-stage="off"] {
+  border-style: dashed;
+}
+.current .node[data-item="Grok"] .identity span {
+  color: var(--warn);
+}
+.current .layer[data-item="cloudflare"] {
+  background: var(--panel);
+  border: 1.7px solid #ed9139;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 5px;
+}
+.current .layer[data-item="cloudflare"] strong {
+  color: var(--ink);
+  font-size: 18px;
+}
+.current .layer[data-item="internal"] {
+  background: var(--panel);
+  border-color: var(--next-path);
+  gap: 6px;
+  padding-inline: 9px;
+}
+.current .layer[data-item="internal"] .identity strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.current .layer[data-item="internal"] .identity span {
+  font-size: 12.5px;
+}
+.current .node.highlight {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--node-edge, var(--accent)) 23%, transparent);
+}
+.current .client {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+.current .mcp {
+  gap: 7px;
+  padding: 12px;
+  border-color: var(--ink-2);
+  border-width: 2px;
+  box-shadow: 0 5px 20px rgb(17 27 43/0.07);
+}
+.current .serverHead {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  align-self: stretch;
+  padding: 1px 6px 7px;
+}
+.current .serverHead strong {
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.04em;
+  font-size: 20px;
+}
+.current .serverHead small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.current .control {
+  font-size: 14px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  font-weight: 510;
+  border-radius: 6px;
+  background: var(--panel-2);
+  padding: 8px 2px;
+  width: 100%;
+}
+.current .node:not(.subdued):hover {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--accent);
+}
+.current.branch .client {
+  flex-direction: row;
+  gap: 10px;
+  text-align: left;
+}
+.current.branch .client .identity strong {
+  font-size: 17px;
+}
+.current.branch .layer[data-item="cloudflare"] {
+  flex-direction: row;
+  gap: 10px;
+  text-align: left;
+}
+.current.branch .mcp {
+  gap: 10px;
+}
+.current.branch .layer[data-item="internal"] {
+  gap: 12px;
+  justify-content: center;
+}
+.current.branch .layer[data-item="internal"] .identity strong {
+  font-size: 17px;
+}
+.current .subdued {
+  opacity: 0.22;
+}
+.current.branch {
+  height: max(488px, calc(100dvh - 340px - env(safe-area-inset-bottom, 0px)));
+}
+.statusTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 11px;
+}
+.statusTools .select {
+  width: clamp(177px, 18vw, 235px);
+}
+.statusTools button {
+  min-height: 35px;
+}
+@media (max-width: 767px) {
+  .statusTools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .statusTools .select {
+    width: 100%;
+    font-size: 14px;
+  }
+  .statusTools button {
+    min-height: 40px;
+  }
+  .statusTools .viewTabs {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 6px;
+  }
+  .viewTabs [role="tablist"] {
+    flex: 1;
+  }
+  .viewTabs [role="tab"] {
+    flex: auto;
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .fullscreen .current.branch {
+    min-height: 365px;
+    height: auto;
+  }
+}

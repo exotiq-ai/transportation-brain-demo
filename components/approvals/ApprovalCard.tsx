@@ -15,6 +15,8 @@ import { formatDateTime } from "@/lib/time";
 import type { Approval, ApprovalStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { approvalRows, decisions, riskLabel, type Request } from "./model";
+import { scenarioFor } from "./scenarios";
+import { ScenarioNote } from "./ScenarioNote";
 
 type Decision = Exclude<ApprovalStatus, "pending">;
 
@@ -37,9 +39,10 @@ export function Risk({ a }: { a: Approval }) {
 }
 
 export function DecisionState({ a }: { a: Approval }) {
+  const scenario = scenarioFor(a);
   return (
-    <span className={cn("text-xs font-medium", a.status === "approved" ? "text-good" : "text-ink-2")}>
-      {decisions[a.status]}{a.decidedBy && ` by ${a.decidedBy}`}
+    <span className={cn("text-xs font-medium", scenario ? "text-sim" : a.status === "approved" ? "text-good" : "text-ink-2")}>
+      {decisions[a.status]}{a.decidedBy && ` by ${a.decidedBy}`}{scenario && " · Simulation"}
     </span>
   );
 }
@@ -58,11 +61,16 @@ export function QuickActions({ row, open }: { row: Request; open: () => void }) 
   }
   return (
     <span className="inline-flex items-center gap-1">
-      <button type="button" onClick={() => decide(a, "approved")} aria-label="Approve" title={`Approve ${a.id}`}
+      {row.scenario ? (
+        <button type="button" onClick={open} aria-label="Review scenario" title="Review scenario" aria-haspopup="dialog"
+          className="grid size-8 place-items-center rounded-md border border-line text-accent hover:bg-accent-soft">
+          <FileSearch aria-hidden size={15} />
+        </button>
+      ) : <button type="button" onClick={() => decide(a, "approved")} aria-label="Approve" title={`Approve ${a.id}`}
         className="grid size-8 place-items-center rounded-md border border-line text-good transition-colors hover:border-good/40 hover:bg-good-soft">
         <Check aria-hidden size={16} strokeWidth={2.2} />
-      </button>
-      <button type="button" onClick={() => decide(a, "rejected")} aria-label="Reject" title={`Reject ${a.id}`}
+      </button>}
+      <button type="button" onClick={() => decide(a, "rejected")} aria-label="Reject" title={`Reject ${row.scenario ? "scenario " : ""}${a.id}`}
         className="grid size-8 place-items-center rounded-md border border-line text-muted transition-colors hover:border-bad/35 hover:bg-bad-soft hover:text-bad">
         <X aria-hidden size={15} />
       </button>
@@ -85,7 +93,7 @@ function ManifestCheck({ data, match: current, matches }: Filing) {
     <section className="mt-3 space-y-2" aria-label="Dispatch and driver check">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">Dispatch and driver check</h3>
-        <button className="min-h-8 text-xs font-medium text-accent hover:underline max-lg:min-h-11" onClick={() => trace(data.traceId)}>Verify match</button>
+        <button className="min-h-8 text-xs font-medium text-accent hover:underline max-lg:min-h-11" onClick={() => trace(data.traceId)}>Compare records</button>
       </div>
       <dl className="divide-y divide-line rounded-xl border border-line px-3.5 text-[13px]">
         {[
@@ -168,6 +176,7 @@ function DetailSheet({ row, onClose, filing }: ReviewProps & { filing?: Filing }
       description={`${a.id} · ${row.department} · ${formatDateTime(a.createdAt)} ET`} testId="decision-sheet" width="max-w-[552px]">
       <div className="flex min-h-full flex-col">
         <div className="flex-1 space-y-4 p-4 lg:p-5">
+          {row.scenario && <ScenarioNote scenario={row.scenario} />}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel-2 p-3.5">
             <div>
               <p className="text-[20px] leading-tight font-semibold tracking-tight">{row.impact}</p>
@@ -177,14 +186,14 @@ function DetailSheet({ row, onClose, filing }: ReviewProps & { filing?: Filing }
           </div>
           {a.toolId === "borderconnect.submitManifest" ? (
             <p className="text-sm leading-relaxed text-ink-2">
-              Review the filing draft against dispatch and the driver assignment before the truck reaches the crossing.
+              Compare the draft with dispatch and the assigned driver before the simulated crossing.
             </p>
           ) : <>
           <section>
-            <h3 className="mb-1 text-sm font-semibold">Proposed change</h3>
+            <h3 className="mb-1 text-sm font-semibold">{row.scenario ? "Rate scenario" : "Proposed change"}</h3>
             <p className="text-sm leading-relaxed text-ink-2 wrap-anywhere">
               {a.toolId === "mcleod.proposeRateChange" && row.evidence
-                ? "Update the McLeod linehaul rates for the lanes below." : a.change}
+                ? "Compare annual linehaul revenue at the modeled rates with the current contracts." : a.change}
             </p>
           </section>
           <section>
@@ -200,13 +209,13 @@ function DetailSheet({ row, onClose, filing }: ReviewProps & { filing?: Filing }
           </div>
           <dl className="flex flex-wrap justify-between gap-3 text-[13px]">
             <div><dt className="text-xs text-muted">Requested by</dt><dd className="mt-1 font-medium">{row.owner}</dd></div>
-            <div><dt className="text-xs text-muted">Destination</dt><dd className="mt-1 font-medium">{row.source}</dd></div>
+            <div><dt className="text-xs text-muted">{row.scenario ? "Modeled system" : "Destination"}</dt><dd className="mt-1 font-medium">{row.source}</dd></div>
           </dl>
         </div>
         <div className="sticky bottom-0 border-t border-line bg-panel p-4 lg:px-5">
           {pending ? (
             <>
-              <p className="mb-3 text-xs text-muted">Decisions stay in the simulation. Nothing is sent.</p>
+              <p className="mb-3 text-xs text-muted">{row.scenario ? `Simulation only. ${row.scenario.outcome}` : "Decisions stay in the simulation. Nothing is sent."}</p>
               <div className="flex flex-wrap items-center gap-2 max-lg:[&>button]:h-11 max-lg:[&>button]:flex-1 max-sm:[&>button]:px-2 max-sm:[&>button]:text-[13px]">
                 <Button variant="primary" disabled={filing && !filing.matches} onClick={() => decide(a, "approved", onClose)}>
                   <Check size={15} aria-hidden />Approve
@@ -245,7 +254,12 @@ export function RequestCard({ row, open, dense = false, id }: {
             <Risk a={a} /> <span>{row.department}</span> <span className="ml-auto font-mono text-[11px]">{a.id}</span>
           </span>
           <span className="mt-1 block text-[15px] leading-snug font-semibold text-ink lg:mt-1.5">{row.title}</span>
-          {!dense && <span className="mt-1 block truncate text-xs text-muted">{row.detail}</span>}
+          {(!dense || row.scenario) && (
+            <span className="mt-1 block truncate text-xs text-muted">
+              {row.scenario && <span className="font-medium text-sim">{row.scenario.label}</span>}
+              {!dense && <>{row.scenario && " · "}{row.detail}</>}
+            </span>
+          )}
           <span className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] lg:mt-1.5">
             <span className="font-medium text-ink-2">{row.impact}</span>
             <span className="text-xs text-muted">{row.context}</span>
@@ -257,9 +271,10 @@ export function RequestCard({ row, open, dense = false, id }: {
       {a.status === "pending" && (
         <div className="mx-3.5 hidden items-center justify-between gap-2 border-t border-line py-2 lg:flex">
           <button type="button" aria-haspopup="dialog" onClick={open} className="h-8 text-xs font-medium text-accent hover:underline">
-            {a.risk === "high" ? "View details" : "Review request"}
+            {row.scenario ? "Review scenario" : a.risk === "high" ? "View details" : "Review request"}
           </button>
-          {a.risk === "high" ? <span className="text-xs text-muted">Review required</span> : <QuickActions row={row} open={open} />}
+          {row.scenario ? <span className="text-xs text-sim">{row.scenario.outcome}</span>
+            : a.risk === "high" ? <span className="text-xs text-muted">Review required</span> : <QuickActions row={row} open={open} />}
         </div>
       )}
     </li>
@@ -288,7 +303,7 @@ function EmbeddedRequest({ a, dense, summary }: { a: Approval; dense?: boolean; 
             className="flex w-full items-center gap-3 py-3 text-left hover:text-accent">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{row.title}</span>
-              <span className="mt-1 block truncate text-xs text-muted">{row.impact} · {row.context}</span>
+              <span className="mt-1 block text-xs text-muted">{row.impact} · {row.scenario?.label ?? row.context}</span>
             </span>
             <Risk a={a} /><ChevronRight className="size-4 text-muted" />
           </button>

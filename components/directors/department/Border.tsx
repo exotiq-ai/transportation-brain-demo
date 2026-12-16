@@ -6,6 +6,8 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { describeLoad, DockPacket } from "./BorderPacket";
 import { ApprovalCard } from "@/components/approvals/ApprovalCard";
+import { ScenarioNote } from "@/components/approvals/ScenarioNote";
+import { scenarios } from "@/components/approvals/scenarios";
 import { StatusBadge, SystemChip } from "@/components/shared/bits";
 import { useCompact } from "@/components/shared/useCompact";
 import { Button, Card, SectionTitle, Sheet } from "@/components/ui";
@@ -37,12 +39,12 @@ function Draft({ row, request }: { row: RecordRow; request?: Approval }) {
       const { result } = await runPlan({
         role,
         actor: "emanifest_prep",
-        trigger: `Review eManifest for ${row.loadId}`,
+        trigger: `Review sample eManifest for ${row.loadId}`,
         plan: manifestPlan(row.loadId),
         instant: true,
       });
       const id = result.facts?.approvalId;
-      toast(id ? `${id} queued for review. Nothing was filed.` : "No request created. Check the draft status.");
+      toast(id ? `${id} queued for simulated review. Nothing was filed.` : "No request created. Check the draft status.");
     } finally {
       setBusy(false);
     }
@@ -52,7 +54,7 @@ function Draft({ row, request }: { row: RecordRow; request?: Approval }) {
       <SectionTitle
         title={row.loadId}
         sub={row.customer}
-        right={<StatusBadge status={row.status === "accepted" ? "on_target" : "watch"} label={labels[row.status]} />}
+        right={<StatusBadge status={row.status === "accepted" ? "on_target" : "watch"} label={`Sample · ${labels[row.status]}`} />}
       />
       <div className="space-y-1.5 rounded-lg bg-panel-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
@@ -100,7 +102,7 @@ function Draft({ row, request }: { row: RecordRow; request?: Approval }) {
             ok: row.unitMatches,
             text: row.unitMatches ? "Unit and load match" : "Check unit assignment",
           },
-          { id: "borderconnect", ok: row.status !== "not_started", text: labels[row.status] },
+          { id: "borderconnect", ok: row.status !== "not_started", text: `Sample · ${labels[row.status]}` },
         ].map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-2">
             {c.ok ? <CircleCheck size={15} className="text-good" /> : <CircleDashed size={15} className="text-warn" />}
@@ -110,7 +112,7 @@ function Draft({ row, request }: { row: RecordRow; request?: Approval }) {
         ))}
       </ol>
       <div className="border-t border-line pt-3 text-xs text-muted">
-        <p>Manifest updated {formatDateTime(row.updatedAt)} ET</p>
+        <p>Sample updated {formatDateTime(row.updatedAt)} ET</p>
         {request ? (
           <ul className="mt-3">
             <ApprovalCard a={request} compact />
@@ -119,20 +121,20 @@ function Draft({ row, request }: { row: RecordRow; request?: Approval }) {
           <>
             <p className="my-2 flex gap-2 text-ink-2">
               <LockKeyhole size={15} className="shrink-0 text-warn" />
-              High risk. Human review required. No filing is sent.
+              High risk. Review this sample with the CEO. Nothing will be filed.
             </p>
             <Button disabled={busy} variant="primary" className="w-full max-lg:h-12 max-lg:text-[15px]" onClick={queue}>
               <FileCheck2 size={15} />
-              Queue for approval
+              Queue simulation
             </Button>
           </>
         ) : (
           <p className="mt-2 text-ink-2">
             {row.status === "accepted"
-              ? "BorderConnect reports this filing as accepted."
+              ? "This sample illustrates an accepted filing. No customs confirmation was received."
               : row.status === "not_started"
-                ? "No draft is on file. Ask the customs desk to prepare one before requesting approval."
-                : "Resolve the assignment mismatch before requesting approval."}
+                ? "The sample has no draft to review."
+                : "Resolve the assignment mismatch before reviewing this scenario."}
           </p>
         )}
       </div>
@@ -192,6 +194,7 @@ function ManifestBoard({ view: manifests, load, gateway }: { view: View; load: s
   const count = (status: RecordRow["status"]) => view.filter((r) => r.status === status).length;
   return (
     <>
+      <ScenarioNote scenario={scenarios.filing} />
       <Metrics
         items={[
           [
@@ -207,13 +210,13 @@ function ManifestBoard({ view: manifests, load, gateway }: { view: View; load: s
             `${view.filter((r) => requests.get(r.loadId)?.status === "pending").length} in approvals`,
           ],
           ["Not started", count("not_started"), "Draft needed", count("not_started") ? "warn" : undefined],
-          ["Accepted", count("accepted"), "BorderConnect"],
+          ["Accepted", count("accepted"), "Sample records"],
         ]}
       />
       <div className={columns}>
         <Card className="min-w-0 overflow-hidden">
           <div className="p-4 xl:p-5">
-            <SectionTitle title={`eManifests · ${rows.length}`} right={<SystemChip id="borderconnect" />} />
+            <SectionTitle title={`Sample eManifests · ${rows.length}`} right={<SystemChip id="borderconnect" />} />
             <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <select
                 className={cn(field, "col-span-2 w-full")}
@@ -362,8 +365,8 @@ function ManifestBoard({ view: manifests, load, gateway }: { view: View; load: s
             <Sheet
               open={open}
               onOpenChange={setOpen}
-              title="Manifest review"
-              description={`Unit ${row.unit} · ${row.crossing}`}
+              title="Sample manifest"
+              description={`Unit ${row.unit} · ${row.crossing} · ${scenarios.filing.label}`}
             >
               <div className="[&>div]:border-0 [&>div]:shadow-none">{draft}</div>
             </Sheet>
@@ -390,7 +393,7 @@ export function Border({ director }: Props) {
     <Desk
       director={director}
       traceId={data?.traceId}
-      sub="Track gateway pairs, check dock records and route eManifest drafts for approval."
+      sub="Track gateway pairs, check dock records and review sample eManifest drafts."
     >
       {data && <ManifestBoard key={load ?? gateway ?? "all"} view={data.view} load={load} gateway={gateway} />}
     </Desk>

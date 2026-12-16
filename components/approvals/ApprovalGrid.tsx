@@ -33,8 +33,13 @@ function Value({ row, field, open, phone }: { row: Request; field: Column; open:
             className="block max-w-full truncate text-left font-semibold text-ink hover:text-accent hover:underline"
             onClick={open}
           >{row.title}</button>
-          {phone ? <span className="mt-1 flex items-center gap-1.5 text-[11px] text-muted"><Risk a={row.a} /> · {row.a.id}</span>
-            : <span className={styles.secondary}>{row.detail}</span>}
+          {phone && <span className="mt-1 flex items-center gap-1.5 text-[11px] text-muted"><Risk a={row.a} /> · {row.a.id}</span>}
+          {(!phone || row.scenario) && (
+            <span className={styles.secondary}>
+              {row.scenario && <span className="font-medium text-sim">{row.scenario.label}</span>}
+              {!phone && <>{row.scenario && " · "}{row.detail}</>}
+            </span>
+          )}
         </>
       );
     case "impact":

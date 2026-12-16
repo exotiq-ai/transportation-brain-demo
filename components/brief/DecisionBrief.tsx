@@ -117,7 +117,7 @@ export function DecisionBrief({ summary }: { summary?: Summary }) {
         <h2 className="flex items-center gap-2 text-[16px] font-semibold tracking-tight">
           {ceo
             ? calls.length
-              ? calls.length + (calls.length === 1 ? " decision for you" : " decisions for you")
+              ? calls.length + (calls.length === 1 ? " review scenario" : " review scenarios")
               : "Your decisions"
             : "Operations priorities"}
         </h2>

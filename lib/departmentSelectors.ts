@@ -65,7 +65,7 @@ export const financeDesk = desk("finance_director", "Reconcile fuel purchases an
 });
 
 export const readPayroll = async (role: Role) =>
-  (await runPlan({ role, actor: "payroll_summary", trigger: "Review payroll by department", plan: payrollPlan })).trace;
+  (await runPlan({ role, actor: "payroll_summary", trigger: "Check payroll access", plan: payrollPlan })).trace;
 
 export const maintenanceDesk = desk("maintenance_director", "Check shop availability and tire purchase costs", async ctx => {
   const [orders, tires] = await Promise.all([

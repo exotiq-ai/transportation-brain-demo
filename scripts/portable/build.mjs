@@ -35,6 +35,13 @@ if (!css.includes("data:font/woff2") || css.includes("/_next/static/media/") || 
   throw new Error("Missing production styles. Run pnpm build first.");
 }
 const protect = (s) => s.replace(/<\/script/gi, "<\\/script");
+// Optional private references are only embedded by an explicit local export.
+function reference(key, path) {
+  if (!path) return "";
+  const png = readFileSync(path);
+  if (png.readUInt32BE(0) !== 0x89504e47) throw new Error("Expected a PNG diagram");
+  return `<script type="text/plain" id="map-${key}">${png.toString("base64")}</script>`;
+}
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="theme-color" content="#ffffff">
@@ -44,6 +51,7 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <style>${css}
 ${bundle.outputFiles.find((f) => f.path.endsWith(".css")).text}</style></head><body>
   <div id="app"></div><noscript>Open this local file in a browser with JavaScript enabled.</noscript>
+  ${reference("december",process.env.PRIVATE_DECEMBER_PNG)}${reference("november",process.env.PRIVATE_NOVEMBER_PNG)}
   <script type="application/json" id="offline-ground">${protect(read("public/network.json"))}</script>
   <script type="text/plain" id="font-license">${protect(read("node_modules/@fontsource-variable/inter/LICENSE"))}</script>
   <script>${protect(bundle.outputFiles.find((f) => f.path.endsWith(".js")).text)}</script>

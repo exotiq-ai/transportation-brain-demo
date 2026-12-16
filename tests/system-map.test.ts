@@ -1,4 +1,15 @@
 import { describe, expect, it } from "vitest";
+import {
+  bySource,
+  currentRequests,
+  december,
+  decemberClients,
+  decemberFocus,
+  decemberPhone,
+  groupFor,
+  inventory,
+  pilotIds,
+} from "@/components/systems/december";
 import { config } from "@/lib/config";
 import {
   architecture,
@@ -127,4 +138,80 @@ describe("supplied system diagram", () => {
       expect(collisions, n.id).toEqual([]);
     }
   });
+});
+
+describe("December 10 connection map", () => {
+  const current = december();
+  it("counts direct entries separately from secondary reads, requests and omissions", () => {
+    expect(groupFor("production")).toHaveLength(11);
+    expect(
+      groupFor("production")
+        .map((s) => s.id)
+        .sort(),
+    ).toEqual(
+      current.links
+        .filter((l) => l.style === "live" && l.to === "mcp")
+        .map((l) => l.from)
+        .sort(),
+    );
+    expect(bySource["mcleod-finance"]?.permission).toBe("Admin");
+    expect(bySource.meraki?.permission).toBe("Admin");
+    expect(bySource.contpaqi?.permission).toBe("Payroll");
+    expect(bySource.tmt?.stage).toBe("production");
+    expect(groupFor("next").map((s) => s.id)).toEqual(["xpertfuel", "tmt-sql", "onprem_sql"]);
+    expect(groupFor("off").map((s) => s.id)).toEqual(["dat", "prepass"]);
+    expect(current.links.filter((l) => l.from === "pcmiler").map((l) => l.to)).toEqual(["mcleod"]);
+    expect(currentRequests).toEqual(["argus", "ryder", "cargado"]);
+    for (const s of groupFor("omitted")) expect(current.nodes.find((n) => n.id === s.id)).toBeUndefined();
+  });
+  it("separates three external clients and one trial from the future internal route", () => {
+    expect(decemberClients.filter((c) => c.connected).map((c) => c.name)).toEqual(["Claude", "ChatGPT", "Perplexity"]);
+    for (const c of decemberClients) {
+      expect(current.links.filter((l) => l.to === c.name)).toMatchObject([
+        { from: "cloudflare", style: c.connected ? "native" : "trial" },
+      ]);
+      expect(current.links.find((l) => l.to === "tools-" + c.name)?.from).toBe(c.name);
+    }
+    expect(current.links.filter((l) => l.to === "internal")).toMatchObject([{ from: "mcp", style: "next" }]);
+    const proposed = december(true);
+    const focus = [...decemberFocus("pilot", proposed.nodes, true)];
+    expect(focus).toEqual(expect.arrayContaining([...pilotIds, "mcp", "internal", "ceo", "p-leaders"]));
+    expect(proposed.nodes.map((n) => n.id)).not.toContain("cloudflare");
+  });
+  it.each([false, true])(
+    "renders a navigable non-overlapping graph and faithful phone branches (proposed %s)",
+    (proposed) => {
+      const { nodes, links } = december(proposed);
+      const ids = nodes.map((n) => n.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const [index, n] of nodes.entries()) {
+        expect(
+          nodes
+            .slice(index + 1)
+            .filter((o) => n.x + n.width > o.x && n.x < o.x + o.width && n.y + n.height > o.y && n.y < o.y + o.height),
+          n.id,
+        ).toEqual([]);
+      }
+      for (const l of links) {
+        expect(ids).toContain(l.from);
+        expect(ids).toContain(l.to);
+        expect(currentRequests).not.toContain(l.from);
+        expect(currentRequests).not.toContain(l.to);
+      }
+      for (const s of inventory.filter((s) => s.stage !== "omitted")) {
+        for (const to of ["Claude", "internal"]) {
+          const branch = decemberPhone(s.id, to, proposed);
+          const keys = branch.nodes.map((n) => n.id);
+          expect(keys).toContain(s.id);
+          if (s.stage === "request") expect(branch.links).toHaveLength(0);
+          if (s.stage === "off" || s.stage === "next") expect(keys).toEqual([s.id, "mcp"]);
+          for (const edge of branch.links) {
+            expect(keys).toContain(edge.from);
+            expect(keys).toContain(edge.to);
+            expect(links.some((l) => l.from === edge.from && l.to === edge.to)).toBe(true);
+          }
+        }
+      }
+    },
+  );
 });

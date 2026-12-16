@@ -2,6 +2,14 @@
 
 Judgment calls made where `HANDOFF.md` was silent or where two requirements pulled apart. Each one can be changed. Items marked **Confirm** need an answer from Gregory or the client.
 
+## December 10 revision
+
+- The current map represents the carrier’s stated inventory. Its 11 production entries include separate McLeod operations and Finance entries. Admin and Payroll remain distinct from both simulated executives. The November view preserves historical assumptions.
+- Three AI clients are marked connected. The Grok trial is unconfirmed. Client-native apps remain separate. The proposed OS uses the planned internal service path. The prototype never contacts an external system.
+- The December grouping puts DAT and PrePass outside production. BorderConnect is absent. Pricing, tolls and customs are examples only. The TMT API and proposed read-only SQL source have different status. Confirm exact fields, history and access before implementation.
+- The capacity example checks selected TMT holds against Samsara by unit and hub, shop status and absence of an active load. The review queue repeats that check. A match is evidence of a hold. Maintenance still owns release.
+- No client-specific host, employee identifier, service account or original architecture drawing belongs in a hosted build.
+
 ## Needs confirmation
 
 | # | Item | What was done | Where |
@@ -30,7 +38,7 @@ Judgment calls made where `HANDOFF.md` was silent or where two requirements pull
 - **Cost per mile and Detroit's empty miles.** The handoff says Detroit's empty miles are the second driver of cost-per-mile drift. Strictly, empty miles add cost and miles together, so they do not raise cost per *total* mile. The answer lists Detroit second, states the dollars (about $9,000 for the week), and says this plainly. I kept the handoff's ranking and did not invent a mechanism to make the math agree.
 - "Other" cost is the balancing line that lands each month on $2.03 and $1.99.
 - The synthetic fleet targets $100M of annual linehaul. The generator calibrates per-mile tariffs to the delivery mix and rounds to cents. The four-week sales ledger multiplied by 13 yields $100.02M. A market quote rounded to cents adds $2.62M across six lanes at full retention. The unrounded benchmark gap is $2.64M. Both are scenarios.
-- The diesel series, payroll totals, and FMCSA snapshot are invented values. The FMCSA tool output says it is not the carrier's public record.
+- The diesel series and FMCSA snapshot are invented values. The demo contains no payroll records. The FMCSA tool output says it is not the carrier's public record.
 - The original two placeholder border destinations have been superseded by ten US gateway pairs, eight for Mexico and two for Canada. Dispatch bases and lane assignments remain illustrative. Lane mileage uses straight-line distances scaled by 1.18 domestically and 1.15 to the US side of a gateway. The map is for demonstration only.
 
 ## Tool layer
@@ -63,7 +71,7 @@ Judgment calls made where `HANDOFF.md` was silent or where two requirements pull
 - **System font stack, Inter first if installed.** No font download at build time.
 - **Tailwind v4** (what `create-next-app@15` ships).
 - **Local visuals** use bundled connector icons and illustrative tractor photos. The portable copy needs no external files.
-- **System Map** shows separate connections from PC Miler and Xpert Fuel into McLeod. The January preview illustrates proposed upgrades. Production access remains unverified.
+- **System Map → Nov 20** shows separate connections from PC Miler and Xpert Fuel into McLeod. The January preview illustrates proposed upgrades. Production access remains unverified.
 - **Charts:** hub bars use blue when on target and amber or red when over, with the value printed on each bar. The deadhead trend axis starts at 4% and says so. On-time bars start at 90% and say so.
 - **Fleet snapshot shows 80 rows at a time.** Search by unit number finds any truck.
 - **Guided demo step 7 switches the role for you** and step 8 switches it back.
@@ -90,8 +98,8 @@ This section supersedes the original notes about deployment status, director pre
 ### Demonstration and data
 
 - The interface uses the provisional name TruckingOS, keeps the simulation notice visible and supports both light and dark themes. Inter and the map are served locally. The original fictional clock, role names, fleet size, story events and operator targets remain. The 6 AM snapshot anchors the KPIs. Session decisions get their own timestamps.
-- The supplied systems diagram informs the inventory and dependency paths. PC Miler and Xpert Fuel appear via McLeod. The fuel compliance report has a scheduled SQL path. CONTPAQ i has a separate local HR path. Only departmental payroll totals are available to the CEO. No personal payroll records exist.
-- Thirteen sources provide mock records, two are awaiting scope and four are requests. Desktop applications illustrate the slide. There is no external AI, MCP connection, database, payroll access or API. The January switch describes expected access and does not unlock fictional history.
+- The November systems diagram informed the original inventory and dependency paths. PC Miler and Xpert Fuel appear via McLeod. The fuel compliance report has a scheduled SQL path. CONTPAQ i has a separate local HR path. The December role check denies both demo roles without returning records.
+- The historical model includes mock records and four requests. The current diagram lists three pending requests. Desktop applications illustrate the slide. There is no external AI, MCP connection, database, payroll access or API. The January switch describes expected access and does not unlock fictional history.
 - Added a local single-file export for a browser presentation. It embeds production CSS, Inter, vector geography and a mock-only bundle with a fragment router. It excludes the web gate and does not communicate with the Next server. It is safe to regenerate only with synthetic fixtures.
 
 ### Operations and financial estimates

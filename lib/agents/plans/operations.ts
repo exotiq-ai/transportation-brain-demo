@@ -1,7 +1,7 @@
 import { config } from "@/lib/config";
 import { cents, list, num, pct, usdRound } from "@/lib/format";
 import { emptyMileCost, sum } from "@/lib/kpi";
-import { capacityScenario } from "@/lib/kpi/dispatch";
+import { capacityScenario, matchedHolds } from "@/lib/kpi/dispatch";
 import { capacityView, fleetWorkforce, hubBreakdown, weeklySeries } from "@/lib/kpi/derive";
 import { useApprovalsStore } from "@/lib/store/approvals";
 import type { AvailabilityRow, DemandRow, LaneSummaryRow, LoadRow, ScheduleChangeRow, VehiclePosition } from "@/lib/tools/catalog";
@@ -122,21 +122,24 @@ export const workforcePlan: Plan = async (ctx) => {
   }
   const w = short[0];
   const wo = await ctx.call<{ workOrders: WorkOrder[] }>("tmt.getWorkOrders", { hubId: w.hubId, outOfServiceOnly: true });
-  const shop = wo.data?.workOrders ?? [];
+  const orders = wo.data?.workOrders ?? [];
+  const units = [...new Set(orders.map((o) => o.unit))];
+  const gps = units.length ? await ctx.call<{ vehicles: VehiclePosition[] }>("samsara.getVehicleLocations", { units }) : undefined;
+  const shop = matchedHolds(orders, gps?.data?.vehicles ?? []);
   const back = shop.map((s) => `${s.unit} (${s.type.toLowerCase()}, back ${s.expectedBackAt ? formatDate(s.expectedBackAt) : "unknown"})`);
   const scenario = capacityScenario(next, w, shop);
   const answer =
     `Not at every hub. Next week (week of ${weekOf}) the fleet projects to **${pct(fleet)}**, and **${w.hub}** to **${pct(w.pct)}** against the ${target}% target.\n` +
     `- ${w.hub}: capacity for ${num(w.capacityLoads)} loads against ${num(w.demandLoads)} contracted. That is ${num(w.gapLoads)} loads short of ${target}%.\n` +
     `- Why: ${w.timeOff} drivers on time off, ${w.trucksInShop} trucks in the shop, and ${w.hosLimited} drivers limited by hours of service.\n` +
-    (back.length ? `- In the shop: ${list(back)}.\n` : "") +
+    (back.length ? `- TMT holds matched in Samsara: ${list(back)}.\n` : "") +
     `- Other hubs can spare **${scenario.available} loads** without dropping below ${target}%. ` +
     (scenario.balanced
       ? `Moving ${scenario.incoming} slots and getting ${scenario.selection.units.length} trucks cleared by Monday would bring ${w.hub} to **${pct(scenario.projected)}** without hiring. Confirm release dates with the shop first.`
       : `Review dispatch options and shop availability before promising additional work.`);
   return {
     answer,
-    reasoning: `Divided available driver capacity by contracted demand for each hub and week. ${w.hub} is the only hub under ${target}% next week. I then checked the maintenance system for trucks out of service there, since each one sidelines a driver.`,
+    reasoning: `Divided available driver capacity by contracted demand for each hub and week. ${w.hub} is the only hub under ${target}% next week. I matched ${shop.length} of ${units.length} TMT units to Samsara by unit, hub, shop status and absence of an active load. Unmatched units cannot contribute slots. Only Maintenance can confirm release.`,
     links: [{ label: "Open Workforce 105 planner", href: "/directors/operations?tab=workforce#kpis" }],
     facts: { fleet, hub: w.hub, hubPct: w.pct, timeOff: w.timeOff, trucksInShop: w.trucksInShop, hosLimited: w.hosLimited, gapLoads: w.gapLoads, weekOf },
   };

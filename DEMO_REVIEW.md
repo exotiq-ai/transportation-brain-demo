@@ -24,7 +24,7 @@ All figures below belong to a repeatable fictional scenario. The November 20 dis
 | System coverage | 5 | Inventory with connections and dependencies, little record-level exploration | Run 19 simulated reads in System Map. Compare the January assumptions with current limitations and inspect sample inputs and results. |
 | Ask the Brain | 7 | Ten useful scripted plans and an honest fallback. Existing chat remained visible after changing roles in the preview. | Try 15 intents, inspect the trace and switch roles. Conversation history is separated. |
 | Approvals | 8 | Seeded requests, evidence and explicit human decisions | Draft a dispatch check-in, capacity transfer, customs request or repricing. Check pending work, decide, and see the history. |
-| Audit and evidence | 8 | Registry, call results, denials and a trace drawer | Trace a customer statement, map, department or individual source read. Compare CEO payroll totals with the VP denial. |
+| Audit and evidence | 8 | Registry, call results, denials and a trace drawer | Trace a customer statement, map, department or individual source read. Confirm that neither executive inherits the Payroll role. |
 | Weekly execution | 2 | Missing-input cards without an accountable follow-up cycle | Assign a data request, enter a due date, record a decision, add a private note and download the meeting brief. |
 
 ## A five-minute presentation
@@ -37,7 +37,7 @@ All figures below belong to a repeatable fictional scenario. The November 20 dis
 | 2:10 | Operations → Deadhead | Two Thursday swaps could cover 471 of 1,508 planned empty miles. At the $1.98 reference cost, the illustrative exposure is about $933. Keep the prior week’s Detroit loss separate. |
 | 2:45 | Pricing & revenue | Compare whole-fleet lift with the gain on selected lanes, then reduce retention. Two lanes already have a pending proposal. |
 | 3:30 | Finance or Cross-border | Check the WEX pair against the historical unit ping. Alternatively, inspect draft L-20417 and route it to a human. A flag warrants investigation. No communication or filing occurs. |
-| 4:00 | Ask the Brain → System Map | Switch to VP Operations, ask for driver payroll, inspect the denial. Switch back. Try TMT history and show the 90-day limit. |
+| 4:00 | Ask the Brain → System Map | Demonstrate the payroll denial for both roles. Trace a capacity decision in the December architecture. |
 | 4:35 | Weekly review → Data requests | Assign detention data to an owner, set the next review date and download the brief. Reset before the next presentation. |
 
 The **Start demo** button also runs a self-guided 15-step version. In Wall mode use the arrow buttons or keyboard arrows to advance, pause the stories to stay on a decision, and Escape to return. Map time and story rotation have separate playback controls.
@@ -52,15 +52,15 @@ The slide and handoff describe 15 source entries including on-prem SQL, plus fou
 | Samsara | Unit position, last ping, driver hours, coaching scores, connection to loads and historical fuel checks | Driver-to-unit handoffs, time zones, latency and stale ping rules. |
 | PC Miler and Xpert Fuel through McLeod | Practical miles and fuel-plan compliance. The architecture shows the scheduled SQL path for the compliance report. | Export cadence, route options, update timestamps and join keys. |
 | TMT | Open work, units out of service, return dates and limited tire history | Verify release dates with the shop and obtain full install-to-removal history. |
-| WEX, PrePass, DOE/EIA | Receipts, tolls, bypass counts, diesel reference and fuel sensitivity | Reconcile card assignments, discounts and posted versus transaction time. |
-| On-prem SQL and CONTPAQ i | Cost ledger and a separate local payroll reporting path. CEO can inspect departmental totals. | Confirm account allocation, currency, reporting periods and access policy. |
-| DAT | Compare service and contract linehaul rates with synthetic lane benchmarks | Confirm equipment, contract versus spot, sample windows and whether rates include fuel. |
+| WEX, PrePass, DOE/EIA | WEX queries need field confirmation. PrePass tolls and bypasses are illustrative. | Reconcile card assignments, discounts and posted versus transaction time. |
+| On-prem SQL and CONTPAQ i | Cost ledger and a separate local payroll reporting path. Only the separate Payroll role is eligible for the limited daily copy. | Confirm account allocation, currency, reporting periods and access policy. |
+| DAT | Outside production. Example comparisons use synthetic lane benchmarks. | Confirm equipment, contract versus spot, sample windows and whether rates include fuel. |
 | FMCSA | Illustrative carrier snapshot alongside driver coaching | Confirm the entity, source dates and definition of each measure. |
-| BorderConnect | Match dispatch, tractor and manifest status. Draft for human review. No submission. | Map the destructive action, authorization, duplicate checks, correction process and confirmation receipts first. |
+| BorderConnect | Filing rehearsal only. December access unconfirmed. | Map the destructive action, authorization, duplicate checks, correction process and confirmation receipts first. |
 | LiteCheck and GMTransport | Listed with scope unconfirmed | Ask for one actual report, the decision it changes and the data owner for each. |
-| Argus TPS, Ryder LMS, Cargado and hotelengine | Shown as requested. No data is fabricated for these four. | Confirm priorities and access. The slide raises an availability issue for the hotel API. |
+| Argus TPS, Ryder LMS and Cargado | Requested, pending documentation and credentials. | Confirm priorities and access. Hotel Engine, SoundCloud and BorderConnect are absent in December. |
 
-System Map also shows Claude, ChatGPT, Perplexity and Grok as clients of the proposed shared access layer. Desktop apps including Microsoft 365, Box, ZoomInfo and PLAUD are architectural context. Their accounts and documents are never read. The unlabeled SoundCloud mark has no defined freight workflow and is excluded from the connector count. No assumption was made about the carrier’s identity from the server label.
+The December map shows Claude, ChatGPT and Perplexity connected through OAuth. Grok is an unconfirmed trial. Desktop apps including Microsoft 365, Box, ZoomInfo and PLAUD are architectural context. Their accounts and documents are never read. The unlabeled SoundCloud mark has no defined freight workflow and is excluded from the connector count. No assumption was made about the carrier’s identity from the server label.
 
 ## Design research applied
 

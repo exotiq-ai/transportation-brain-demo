@@ -72,13 +72,18 @@ describe("ask the brain: ten intents", () => {
     const a = (await ask("What is driving cost per mile?"))!.result.answer;
     for (const s of ["$2.03", "$1.98", "Fuel", "Detroit empty miles"]) expect(a).toContain(s);
   });
-  it("6 payroll differs by role", async () => {
-    const vp = await ask("Show me driver payroll", "vp_operations");
-    expect(vp!.result.denied).toBeTruthy();
-    expect(vp!.trace.calls[0].status).toBe("denied");
-    const ceo = await ask("Show me driver payroll", "ceo");
-    expect(ceo!.result.denied).toBeUndefined();
-    expect(ceo!.result.table!.columns).toEqual(["Department", "Headcount", "Total"]);
+  it.each(["ceo", "vp_operations"] as const)("6 explains the payroll denial to %s without exposing totals", async (role) => {
+    const { result, trace } = (await ask("Show me driver payroll", role))!;
+    expect(result.denied?.reason).toMatch(/Payroll role/);
+    expect(result.denied?.reason).toMatch(/daily.*read-only SQL/i);
+    expect(result.answer).toContain("excludes identity numbers, salaries and bank details");
+    expect(result.table).toBeUndefined();
+    expect(result.facts).toBeUndefined();
+    expect(result.answer).not.toContain("$");
+    expect(trace.calls).toHaveLength(1);
+    expect(trace.calls[0].status).toBe("denied");
+    expect(trace.calls[0].data).toBeUndefined();
+    expect(trace.reasoning).toMatch(/audit log/);
   });
   it("7 manifest is queued, never filed, and not duplicated", async () => {
     const before = useApprovalsStore.getState().approvals.length;

@@ -42,7 +42,7 @@ export function DemoOverlay() {
     s.openTrace(null);
     s.setAskOpen(false);
     switchRole(def.action === "vp_payroll" ? "vp_operations" : "ceo");
-    s.setJanuary(def.action === "january");
+    s.setJanuary(false);
     if (location.pathname + location.search + location.hash !== def.route) {
       router.push(def.route, { scroll: false });
     }

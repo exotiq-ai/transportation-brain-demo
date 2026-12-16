@@ -717,8 +717,8 @@ function UnitDetail({ u, minute, onClose }: { u: FleetUnit; minute: number; onCl
             href={"/directors/finance?unit=" + u.unit}
           />
         )}
-        {fuel?.planPct != null && <RecordLine id="xpertfuel" text={fuel.planPct + "% on plan"} />}
-        {toll && <RecordLine id="prepass" text={usd(toll.tolls) + " · " + toll.bypasses + " bypasses"} />}
+        {fuel?.planPct != null && <RecordLine id="xpertfuel" text={"Sample · " + fuel.planPct + "% on plan"} />}
+        {toll && <RecordLine id="prepass" text={"Sample · " + usd(toll.tolls) + " · " + toll.bypasses + " bypasses"} />}
       </div>
     </div>
   );

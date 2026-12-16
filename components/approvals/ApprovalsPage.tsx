@@ -171,7 +171,10 @@ function Workspace() {
                 <button onClick={() => review(r)} aria-haspopup="dialog" data-testid={`review-${r.a.id}`}
                   className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left text-[13px] hover:bg-panel-2">
                   <span className="font-mono text-xs text-muted">{r.a.id}</span>
-                  <span className="flex-1 font-medium max-sm:basis-[65%]">{r.title}</span>
+                  <span className="flex-1 font-medium max-sm:basis-[65%]">
+                    {r.title}
+                    {r.scenario && <span className="mt-0.5 block text-xs text-sim">{r.scenario.label}</span>}
+                  </span>
                   <span className="hidden w-20 md:block"><Risk a={r.a} /></span>
                   <span className="min-w-36"><DecisionState a={r.a} /></span>
                   <span className="ml-auto text-xs text-muted">{r.a.decidedAt && formatDateTime(r.a.decidedAt)}</span>

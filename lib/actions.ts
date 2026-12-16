@@ -3,7 +3,7 @@ import { FALLBACK_TEXT } from "@/lib/agents/intents";
 import { route } from "@/lib/agents/router";
 import { runPlan } from "@/lib/agents/run";
 import { sessionNow } from "@/lib/clock";
-import { config, systemById } from "@/lib/config";
+import { config } from "@/lib/config";
 import { canSeeDirector, roleLabel } from "@/lib/permissions";
 import { useApprovalsStore } from "@/lib/store/approvals";
 import { useAuditStore } from "@/lib/store/audit";
@@ -27,10 +27,9 @@ export function decideApproval(id: string, status: ApprovalStatus): string {
   if (!current || current.status !== "pending" || !canSeeDirector(role, current.directorSlug)) return "";
   const a = useApprovalsStore.getState().decide(id, status, config.roles[role].label, at);
   if (!a) return "";
-  const system = a.system ? systemById(a.system)?.name ?? a.system : "the hub manager";
   const verb = status === "approved" ? "Approved" : status === "rejected" ? "Rejected" : "Changes requested";
   useAuditStore.getState().add({ at, actor: "user", role, action: `${verb}: ${a.title}`, system: a.system, toolId: a.toolId, result: status, traceId: a.traceId, session: true, detail: "Decision recorded. Nothing was sent." });
-  if (status === "approved") return `Approved. In the live system this would be sent to ${system}. Nothing was sent.`;
+  if (status === "approved") return "Approved in the simulation. Nothing was sent.";
   if (status === "rejected") return "Rejected. Nothing was sent.";
   return "Sent back to the agent for changes. Nothing was sent.";
 }

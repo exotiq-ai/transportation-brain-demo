@@ -2,6 +2,8 @@
 
 import {
   Background,
+  BaseEdge,
+  type EdgeProps,
   Handle,
   Position,
   ReactFlow,
@@ -21,6 +23,7 @@ import {
   LockKeyhole,
   Maximize,
   Minus,
+  Network,
   Plus,
   ShieldCheck,
   Truck,
@@ -32,6 +35,7 @@ import { systemById, type BadgeKind } from "@/lib/config";
 import { canSeeDirector } from "@/lib/permissions";
 import { useSession } from "@/lib/store/session";
 import { cn } from "@/lib/utils";
+import { bySource, controls, december, decemberClients, decemberFocus, decemberPhone } from "./december";
 import { SystemMark } from "./SystemMark";
 import {
   architecture,
@@ -47,6 +51,7 @@ import {
 import css from "./Architecture.module.css";
 
 type MapData = Point & {
+  current: boolean;
   sub?: string;
   subdued: boolean;
   highlight: boolean;
@@ -62,6 +67,7 @@ type MapData = Point & {
 type MapNode = Node<MapData, "box">;
 
 const layerIcons: Record<string, LucideIcon> = {
+  internal: Network,
   sync: FileSpreadsheet,
   hr: LockKeyhole,
   data: Database,
@@ -80,8 +86,8 @@ const directions = {
   up: [Position.Top, Position.Bottom],
   left: [Position.Left, Position.Right],
 };
-function Services({ client }: { client: string }) {
-  const group = clients.find((c) => c.name === client)!;
+function Services({ client, current }: { client: string; current: boolean }) {
+  const group = (current ? decemberClients : clients).find((c) => c.name === client)!;
   return (
     <div className={css.serviceRows}>
       {group.tools.length > 0 && (
@@ -89,10 +95,10 @@ function Services({ client }: { client: string }) {
           {group.tools.map((t) => (
             <span
               key={t}
-              title={t + (dashedTool(client, t) ? " · dashed link" : "")}
-              className={dashedTool(client, t) ? css.unconfirmed : undefined}
+              title={t + (!current && dashedTool(client, t) ? " · dashed link" : "")}
+              className={!current && dashedTool(client, t) ? css.unconfirmed : undefined}
             >
-              <SystemMark id={t} size={27} />
+              <SystemMark id={t} size={27} current={current} />
               <span className="sr-only">{t}</span>
             </span>
           ))}
@@ -104,7 +110,7 @@ function Services({ client }: { client: string }) {
       <div className={css.icons}>
         {group.office.map((t) => (
           <span key={t} title={t}>
-            <SystemMark id={t} size={27} />
+            <SystemMark id={t} size={27} current={current} />
             <span className="sr-only">{t}</span>
           </span>
         ))}
@@ -114,8 +120,15 @@ function Services({ client }: { client: string }) {
 }
 function Box({ data: n }: NodeProps<MapNode>) {
   const Icon = n.locked ? LockKeyhole : (layerIcons[n.id] ?? UserRound);
-  const branded = n.kind === "client" || n.kind === "system" || n.kind === "mcp";
-  if (n.kind === "caption") return <div className={css.caption}>{n.title}</div>;
+  const spec = n.current ? bySource[n.id] : undefined;
+  const branded =
+    (n.current && n.id === "cloudflare") || n.kind === "client" || n.kind === "system" || n.kind === "mcp";
+  if (n.kind === "caption")
+    return (
+      <div className={css.caption} data-stage={n.current ? n.id : undefined}>
+        {n.title}
+      </div>
+    );
   return (
     <>
       {n.ports.map((p) => (
@@ -131,6 +144,8 @@ function Box({ data: n }: NodeProps<MapNode>) {
       <button
         type="button"
         data-testid={"node-" + n.id}
+        data-stage={spec?.stage}
+        data-item={n.id}
         aria-haspopup={n.branch && n.kind === "client" ? undefined : "dialog"}
         aria-pressed={n.branch && n.kind === "client" ? n.activeClient : undefined}
         onClick={() => n.inspect(n.id)}
@@ -139,7 +154,7 @@ function Box({ data: n }: NodeProps<MapNode>) {
           css[n.kind],
           n.subdued && css.subdued,
           n.highlight && css.highlight,
-          requests.includes(n.id) && css.requested,
+          (n.current ? spec?.stage === "request" : requests.includes(n.id)) && css.requested,
           n.restricted && css.restricted,
           n.upgrade && css.upgrade,
           n.sensitive && css.sensitive,
@@ -148,12 +163,33 @@ function Box({ data: n }: NodeProps<MapNode>) {
         {n.kind === "services" ? (
           <>
             <span className="sr-only">{n.title} tools</span>
-            <Services client={n.title} />
+            <Services client={n.title} current={n.current} />
+          </>
+        ) : n.current && n.id === "mcp" && !n.branch ? (
+          <>
+            <span className={css.serverHead}>
+              <SystemMark id="mcp" size={37} />
+              <span>
+                <strong>{n.title}</strong>
+                <small>{n.sub}</small>
+              </span>
+            </span>
+            {controls.map((c) => (
+              <span className={css.control} key={c}>
+                {c}
+              </span>
+            ))}
           </>
         ) : (
           <>
             {branded ? (
-              <SystemMark id={n.id} size={n.kind === "mcp" ? 40 : n.kind === "client" ? 34 : 27} />
+              <SystemMark
+                current={n.current}
+                id={spec?.mark ?? n.id}
+                size={
+                  n.kind === "mcp" ? 40 : n.id === "cloudflare" ? (n.branch ? 32 : 51) : n.kind === "client" ? 32 : 26
+                }
+              />
             ) : (
               <Icon className="shrink-0 text-muted" size={24} />
             )}
@@ -169,6 +205,12 @@ function Box({ data: n }: NodeProps<MapNode>) {
   );
 }
 const nodeTypes = { box: Box };
+// Keep the long production lines in the gutter, clear of the SQL nodes and labels.
+function Supply({ id, sourceX, sourceY, targetX, targetY, style }: EdgeProps) {
+  const path = `M${sourceX},${sourceY} C${sourceX + 48},${sourceY} ${sourceX + 30},${targetY} ${targetX},${targetY}`;
+  return <BaseEdge id={id} style={style} path={path} />;
+}
+const edgeTypes = { supply: Supply };
 const subFor = (point: Point, january: boolean) => {
   if (point.id === "soundcloud") return "Requested";
   if (point.width < 155 && point.id === "mcleod" && !january) return "January upgrade";
@@ -183,6 +225,7 @@ const subFor = (point: Point, january: boolean) => {
       : badges[0];
 };
 type Props = {
+  current?: boolean;
   branch: boolean;
   client: string;
   chooseClient: (client: string) => void;
@@ -196,6 +239,7 @@ type Props = {
 };
 
 export function ArchitectureCanvas({
+  current = false,
   branch,
   client,
   chooseClient,
@@ -209,14 +253,25 @@ export function ArchitectureCanvas({
 }: Props) {
   const role = useSession((s) => s.role);
   const { nodes: points, links } = useMemo(
-    () => (branch ? phoneBranch(focus, client) : architecture(proposed)),
-    [proposed, branch, focus, client],
+    () =>
+      current
+        ? branch
+          ? decemberPhone(focus, client, proposed)
+          : december(proposed)
+        : branch
+          ? phoneBranch(focus, client)
+          : architecture(proposed),
+    [current, proposed, branch, focus, client],
   );
   const [api, setApi] = useState<ReactFlowInstance<MapNode, Edge>>();
   const [zoom, setZoom] = useState(1);
   const [hover, setHover] = useState("");
   const panel = useRef<HTMLDivElement>(null);
-  const group = useMemo(() => spotlight(branch ? "all" : focus, points, proposed), [focus, points, proposed, branch]);
+  const trace = current ? decemberFocus : spotlight;
+  const group = useMemo(
+    () => trace(branch ? "all" : focus, points, proposed),
+    [focus, points, proposed, branch, trace],
+  );
 
   const fit = useCallback(
     (all = false) => {
@@ -252,7 +307,7 @@ export function ArchitectureCanvas({
 
   const { nodes, edges } = useMemo(() => {
     const clientHover = hover.replace(/^tools-/, "");
-    const hoverSet = !branch && hover && hover !== "mcp" ? spotlight(clientHover, points, proposed) : null;
+    const hoverSet = !branch && hover && hover !== "mcp" ? trace(clientHover, points, proposed) : null;
     const nodes: MapNode[] = points.map((p) => {
       const s = systemById(p.id);
       const ports: MapData["ports"] = [];
@@ -263,7 +318,7 @@ export function ArchitectureCanvas({
         if (l.to === p.id && !ports.some((v) => v.key === "to" + incoming))
           ports.push({ key: "to" + incoming, type: "target", position: incoming });
       }
-      const match = matchesStatus(p.id, filter, january);
+      const match = current || matchesStatus(p.id, filter, january);
       const locked =
         (p.kind === "director" && !canSeeDirector(role, p.id.slice(2))) || (p.id === "p-owner" && role !== "ceo");
       return {
@@ -275,19 +330,20 @@ export function ArchitectureCanvas({
         style: { pointerEvents: p.kind === "caption" ? "none" : "auto" },
         data: {
           ...p,
+          current,
           ports,
           branch,
           activeClient: client === p.id,
-          sub: locked ? "Access restricted" : subFor(p, january),
-          inspect: branch && p.kind === "client" && p.id !== client ? chooseClient : inspect,
+          sub: locked ? "Access restricted" : current ? p.sub : subFor(p, january),
+          inspect: !current && branch && p.kind === "client" && p.id !== client ? chooseClient : inspect,
           subdued: !group.has(p.id) || !match,
           highlight: branch
             ? p.id === client
             : (!!filter && match) || (focus !== "all" && group.has(p.id) && p.id !== "mcp"),
           locked,
-          sensitive: sensitivity && !!s?.sensitive,
-          restricted: s?.access === "write_restricted",
-          upgrade: january && !!s?.january,
+          sensitive: current ? !!bySource[p.id]?.permission : sensitivity && !!s?.sensitive,
+          restricted: !current && s?.access === "write_restricted",
+          upgrade: !current && january && !!s?.january,
         },
       };
     });
@@ -299,29 +355,53 @@ export function ArchitectureCanvas({
         : inFocus && (hoverSet ? hoverSet.has(l.from) && hoverSet.has(l.to) : focus !== "all");
       return {
         id: l.from + "-" + l.to,
+        type: current && !branch && l.style === "live" ? "supply" : "default",
         source: l.from,
         target: l.to,
         sourceHandle: "from" + out,
         targetHandle: "to" + incoming,
+        animated:
+          current &&
+          hot &&
+          !["trial", "off"].includes(l.style) &&
+          typeof window !== "undefined" &&
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         style: {
-          stroke: hot
-            ? "var(--accent)"
-            : l.style === "restricted"
-              ? "var(--bad)"
-              : l.style === "proposed"
-                ? "var(--accent)"
-                : l.style === "via"
-                  ? "var(--s1)"
-                  : "var(--map-wire)",
+          stroke: current
+            ? ((
+                {
+                  live: "var(--good)",
+                  off: "var(--warn)",
+                  next: "var(--next-path)",
+                  via: "var(--indirect)",
+                  trial: "var(--muted)",
+                } as Record<string, string>
+              )[l.style] ?? "var(--accent)")
+            : hot
+              ? "var(--accent)"
+              : l.style === "restricted"
+                ? "var(--bad)"
+                : l.style === "proposed"
+                  ? "var(--accent)"
+                  : l.style === "via"
+                    ? "var(--s1)"
+                    : "var(--map-wire)",
           strokeWidth: hot ? 3.4 : 1.85,
           opacity: inFocus ? (hoverSet && !hot ? 0.46 : 1) : 0.18,
-          strokeDasharray: l.style === "sync" || l.style === "restricted" ? "5 5" : undefined,
+          strokeDasharray:
+            (current && ["trial", "off", "next", "proposed"].includes(l.style)) ||
+            l.style === "sync" ||
+            l.style === "restricted"
+              ? "5 5"
+              : undefined,
           transition: "stroke 130ms ease, opacity 130ms ease",
         },
       };
     });
     return { nodes, edges };
   }, [
+    current,
+    trace,
     focus,
     filter,
     points,
@@ -339,12 +419,17 @@ export function ArchitectureCanvas({
   ]);
 
   return (
-    <div className={cn(css.canvas, branch && css.branch)} data-testid="system-map" data-demo="system-map">
+    <div
+      className={cn(css.canvas, branch && css.branch, current && css.current)}
+      data-testid="system-map"
+      data-demo="system-map"
+    >
       <div className={css.viewport} ref={panel}>
         <ReactFlow<MapNode, Edge>
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           minZoom={0.12}
           maxZoom={2.25}
           nodesDraggable={false}

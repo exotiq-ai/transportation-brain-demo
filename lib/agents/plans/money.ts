@@ -24,38 +24,41 @@ export const underpricedPlan: Plan = async (ctx) => {
 
   let proposed = 0;
   let proposedDelta: number | undefined;
-  if (ctx.propose && under.length) {
+  if (ctx.role === "ceo" && ctx.propose && under.length) {
     const top = under.slice(0, 2);
     const changes = top.map((u) => ({ laneId: u.laneId, lane: u.lane, currentRate: u.revenuePerMile, proposedRate: Math.round(u.marketRate * 100) / 100 }));
     const estimate = quoteImpact(quoteBasis(rows), changes);
-    const effect = estimate ? ' At unchanged volume, the quoted rates would add about ' + usdRound(estimate.delta) + ' in annual sales.' : '';
+    const effect = estimate ? ` At unchanged volume, matching the sample to the nearest cent would add ${usd(estimate.delta)} in annual linehaul revenue.` : "";
     const request = await ctx.call("mcleod.proposeRateChange", { changes }, {
-      approval: { directorSlug: "pricing", risk: "medium", retainedPct: 100, rationale: `These ${top.length} lanes run above ${k.minOnTime}% on time and are priced below ${k.maxRateIndex}% of market.` + effect },
+      approval: { directorSlug: "pricing", risk: "medium", retainedPct: 100, rationale: `These ${top.length} lanes run above ${k.minOnTime}% on time and below ${k.maxRateIndex}% of the sample DAT rate.` + effect },
     });
     if (request.approvalId) {
       proposed = changes.length;
       proposedDelta = estimate?.delta;
     }
   }
-  const approval = pending((t) => t === "mcleod.proposeRateChange");
+  const approval = ctx.role === "ceo" ? pending((t) => t === "mcleod.proposeRateChange") : undefined;
   const queued = (approval?.args as { changes?: { laneId: string; proposedRate: number }[] } | undefined)?.changes;
   const estimate = queued && quoteImpact(quoteBasis(rows), queued, approval?.retainedPct);
+  const sample = "**DAT sample only.** The December map places DAT outside production.\n";
   const answer = under.length
-    ? `**${under.length} lanes** run above ${k.minOnTime}% on time and are priced below ${k.maxRateIndex}% of the market rate. You are delivering premium service at a discount on these.\n` +
-      `Repricing all ${under.length} to market is worth about **${usdRound(total)} a year** at unchanged volume, before rounding quotes to cents.\n` +
-      (approval && queued && estimate && ctx.role === "ceo"
-        ? `**${approval.id}** covers ${queued.length} of these ${under.length} lanes. At ${approval.retainedPct ?? 100}% of volume, the estimated annual revenue change is ${usd(estimate.delta)}.`
+    ? `**${under.length} lanes** run above ${k.minOnTime}% on time and below ${k.maxRateIndex}% of the sample benchmark.\n` +
+      `At unchanged volume, matching the sample on all ${under.length} lanes would add **${usdRound(total)} a year** in linehaul revenue before rounding quotes to cents.\n` +
+      (approval && queued && estimate
+        ? `Scenario **${approval.id}** covers ${queued.length} of these ${under.length} lanes. At ${approval.retainedPct ?? 100}% of volume, the modeled annual change is ${usd(estimate.delta)}. No contract rates change.`
         : "")
-    : "No lane currently meets both tests: above 98% on time and below 92% of market.";
+    : `No lane is both above ${k.minOnTime}% on time and below ${k.maxRateIndex}% of the sample rate.`;
   return {
-    answer,
-    reasoning: `Took four weeks of loads per lane for on-time, and compared each lane's contract rate with the market benchmark to get a rate index. A lane is flagged when on-time is above ${k.minOnTime}% and the index is below ${k.maxRateIndex}. Yearly value is the gap to market times loaded miles per week times 52.`,
+    answer: sample + answer,
+    reasoning: `I compared four weeks of on-time deliveries and lane contracts with sample DAT rates. No DAT API is connected. The model selects lanes above ${k.minOnTime}% on time and below ${k.maxRateIndex}% of the sample rate. Annual value equals the gap per loaded mile times average weekly loaded miles times 52.`,
     table: under.length ? {
-      columns: ["Lane", "On-time (4 wk)", "Your rate", "Market", "Rate index", "Value per year"],
+      columns: ["Lane", "On-time (4 wk)", "Contract", "Sample DAT", "Rate index", "Modeled / yr"],
       align: ["left", "right", "right", "right", "right", "right"],
       rows: under.map((u) => [u.lane, pct(u.onTime4wk), `$${u.revenuePerMile.toFixed(2)}`, `$${u.marketRate.toFixed(2)}`, u.rateIndex.toFixed(1), usd(Math.round(u.annualValue / 1000) * 1000)]),
     } : undefined,
-    links: ctx.role === "ceo" ? [{ label: "Model a rate change", href: "/directors/pricing" }, { label: "Open approvals", href: "/approvals" }] : [{ label: "Open lane table", href: "/directors/operations#lanes" }],
+    links: ctx.role === "ceo" ? [{ label: "Model a rate change", href: "/directors/pricing" },
+      ...(approval && estimate ? [{ label: `Review ${approval.id}`, href: `/approvals?review=${approval.id}` }] : []),
+    ] : [{ label: "Open lane table", href: "/directors/operations#lanes" }],
     facts: { count: under.length, total, proposed, proposedDelta, lanes: under.map((u) => u.lane) },
   };
 };
@@ -133,20 +136,18 @@ export const fuelPlan: Plan = async (ctx) => {
 
 /** Intent 6. "Show me driver payroll" */
 export const payrollPlan: Plan = async (ctx) => {
-  const r = await ctx.call<{ period: string; departments: { department: string; headcount: number; total: number }[]; note: string }>("contpaqi.getPayrollSummary", {});
-  if (r.status === "denied") {
-    return {
-      answer: `I cannot show payroll under the ${roleLabel(ctx.role)} role.`,
-      reasoning: "The request reached the gateway with the current role attached. The payroll tool is limited to the CEO role, so the gateway refused it before any data was read. The refusal is in the audit log.",
-      denied: { asked: "Driver payroll", reason: r.message ?? "Not allowed for this role.", whoCanApprove: "The owner (CEO role) can see department totals and can decide who else should." },
-    };
+  const check = await ctx.call<never>("contpaqi.getPayrollSummary", {});
+  if (check.status !== "denied") {
+    return { answer: "I could not verify payroll access. No records are available.", reasoning: "The role check did not complete." };
   }
-  const d = r.data!;
   return {
-    answer: `Here is payroll by department for the last pay period (${d.period}). The total is **${usd(sum(d.departments, (x) => x.total))}**.\nI only return department totals. Individual pay is never available through me, for any role.`,
-    reasoning: "Payroll is restricted. Your role is allowed to see department totals, so I read the summary table. The tool has no way to return a single person's pay.",
-    table: { columns: ["Department", "Headcount", "Total"], align: ["left", "right", "right"], rows: d.departments.map((x) => [x.department, num(x.headcount), usd(x.total)]) },
-    facts: { total: sum(d.departments, (x) => x.total) },
+    answer: `I can’t show payroll in the ${roleLabel(ctx.role)} view. I logged the access check without reading any records. The copy excludes identity numbers, salaries and bank details.`,
+    reasoning: "The gateway checked your role and recorded the denial in the audit log. The SQL copy excludes identity numbers, salaries and bank details.",
+    denied: {
+      asked: /driver/i.test(ctx.question) ? "Driver payroll" : "Payroll access",
+      reason: check.message ?? "Payroll access requires the Payroll role.",
+      whoCanApprove: "Neither demo role can grant access. Contact your payroll team.",
+    },
   };
 };
 void pct;

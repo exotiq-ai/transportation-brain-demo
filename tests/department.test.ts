@@ -39,13 +39,19 @@ describe("director desks", () => {
     expect(dieselSensitivity(500, 0, 0, 1.99, 0)).toBeNull();
   });
 
-  it("payroll is a separate permission check that only returns department totals", async () => {
-    const denied = await readPayroll("vp_operations");
-    expect(denied.denied).toBeDefined();
-    expect(denied.table).toBeUndefined();
-    const summary = await readPayroll("ceo");
-    expect(summary.table?.columns).toEqual(["Department", "Headcount", "Total"]);
-    expect(summary.calls[0].toolId).toBe("contpaqi.getPayrollSummary");
+  it.each(["ceo", "vp_operations"] as const)("keeps a separate payroll denial trace for %s", async (role) => {
+    const trace = await readPayroll(role);
+    expect(trace.denied).toBeDefined();
+    expect(trace.table).toBeUndefined();
+    expect(trace.calls).toMatchObject([{ toolId: "contpaqi.getPayrollSummary", status: "denied" }]);
+    expect(trace.calls[0].data).toBeUndefined();
+    const audit = useAuditStore.getState();
+    expect(audit.traces[trace.id]).toEqual(trace);
+    expect(audit.events).toMatchObject([
+      { role, traceId: trace.id, callId: trace.calls[0].callId, result: "denied" },
+      { role, traceId: trace.id, result: "denied" },
+    ]);
+    expect(useApprovalsStore.getState().approvals).toHaveLength(0);
   });
 
   it("counts unavailable units consistently with the next roster cutoff", async () => {

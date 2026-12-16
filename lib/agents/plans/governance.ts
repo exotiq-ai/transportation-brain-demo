@@ -14,14 +14,14 @@ export const manifestPlan = (loadId: string): Plan => async (ctx) => {
   if (!m) {
     return {
       answer: `I did not file anything. I cannot find a cross-border load **${loadId}** that needs an eManifest. Check the load number, or ask me which manifests are open.`,
-      reasoning: "Looked up the load in the customs system, read only. No manifest record exists for that load, so there is nothing to draft.",
+      reasoning: "Checked the sample customs records. No manifest record exists for that load, so there is nothing to draft.",
     };
   }
   if (m.status === "accepted") {
-    return { answer: `Nothing to file. The eManifest for load **${loadId}** (${m.lane}, unit ${m.unit}) is ${statusText[m.status]}.`, reasoning: "Read the manifest status in the customs system. It is already accepted, so no filing is needed." };
+    return { answer: `Nothing to file. The eManifest for load **${loadId}** (${m.lane}, unit ${m.unit}) is ${statusText[m.status]}.`, reasoning: "Read the manifest status in the example. It is already accepted, so no filing is needed." };
   }
   if (m.status === "not_started") {
-    return { answer: `No draft exists for **${loadId}**. Ask the customs desk to prepare it first. Nothing was filed or queued.`, reasoning: "BorderConnect returned a record without a filing draft." };
+    return { answer: `No draft exists for **${loadId}**. Ask the customs desk to prepare it first. Nothing was filed or queued.`, reasoning: "The sample record has no draft. BorderConnect access is unconfirmed." };
   }
   const decided = useApprovalsStore.getState().approvals.find(a=>a.toolId==="borderconnect.submitManifest" && a.status==="approved" && (a.args as {loadId?:string}).loadId===loadId);
   if (decided) return { answer: `**${loadId}** already has a recorded approval. Nothing was filed, and I did not create another request.`, reasoning:"Matched the draft to the existing simulation decision." };
@@ -35,16 +35,16 @@ export const manifestPlan = (loadId: string): Plan => async (ctx) => {
   }
   if (ctx.role !== "ceo") return {
     answer: `**${loadId}** has a draft at ${m.crossing}. ${existing ? "The request is already with the CEO." : "I queued it for the CEO to review."} Nothing was filed.`,
-    reasoning: "Matched the draft to the approval queue. Operations can request a review. Only the CEO can approve a customs filing.",
+    reasoning: "Matched the sample draft to the approval queue. The CEO reviews this simulation. Confirm actual release authority with the customs team.",
     links:[{ label:"Track cross-border units", href:"/fleet?status=border" }],
   };
   return {
     answer:
-      `**I did not file it.** This customs action requires human review.\n` +
+      `**I did not file it.** This is a filing rehearsal. BorderConnect access is unconfirmed.\n` +
       `- Load **${loadId}**: ${m.lane}, unit ${m.unit}, for ${m.customer}. The manifest is ${statusText[m.status]}.\n` +
       (existing ? `- A filing request for this load is already waiting in approvals as **${approvalId}**. I did not create a second one.` : `- I drafted the filing request and put it in approvals as **${approvalId}**. It is marked high risk.`) +
       `\nNothing was sent to the customs system.`,
-    reasoning: "Read the manifest status, read only. Filing is a write action on a system flagged as destructive, so the gateway turned the request into an approval instead of sending it.",
+    reasoning: "The November drawing flagged filing as destructive. December omits BorderConnect. The simulated request goes to review without any external call.",
     links: [{ label: "Open approvals", href: "/approvals" }],
     facts: { loadId, approvalId },
   };
@@ -63,7 +63,7 @@ export const crossBorderWatchPlan = (seededLoadId: string): Plan => async (ctx) 
   const drafted = all.filter((x) => x.status === "draft_ready").length;
   const notStarted = all.filter((x) => x.status === "not_started").length;
   return {
-    answer: `${all.length} cross-border loads are on the road. ${all.length - drafted - notStarted} manifests are accepted, ${drafted} are drafted and waiting, and ${notStarted} are not started.${m ? ` I queued the filing for ${m.loadId} for approval. I did not file it.` : ""}`,
+    answer: `In the filing simulation, ${all.length} cross-border loads are on the road. ${all.length - drafted - notStarted} manifests are accepted, ${drafted} are drafted and waiting, and ${notStarted} are not started.${m ? ` I queued the filing for ${m.loadId} for approval. I did not file it.` : ""}`,
     reasoning: "Read manifest status for every cross-border load on the road. I chose one completed draft for approval. Filing is never automatic.",
     links: [{ label: "Open approvals", href: "/approvals" }],
     facts: { total: all.length, drafted, notStarted, loadId: m?.loadId },
@@ -78,11 +78,11 @@ export const upgradesPlan: Plan = async () => {
   const gated = config.systems.flatMap((s) => Object.entries(s.degradedTools ?? {}).map(([, reason]) => `${s.name}: ${reason}`));
   return {
     answer:
-      `Two systems are scheduled for an upgrade this month: **${direct.map((s) => s.name).join(" and ")}**.\n` +
-      `What is limited today:\n` + gated.map((g) => `- ${g}`).join("\n") + `\n` +
-      `What should open up:\n` + direct.map((s) => `- **${s.name}**: ${s.january}`).join("\n") + `\n` +
-      `What depends on them:\n` + dependent.map((s) => `- **${s.name}**: ${s.january}`).join("\n") + `\n` +
-      `I have not seen the upgraded systems. Exactly which fields open up is something to confirm in discovery. The System Map has a toggle that shows today against after the upgrades.`,
+      `The December 10 map lists McLeod operations and the TMT API in production. TMT SQL and ExpertFuel views are next. The November plan for **${direct.map((s) => s.name).join(" and ")}** assumed January upgrades. Timing is unconfirmed.\n` +
+      `Limits in this simulation\n` + gated.map((g) => `- ${g}`).join("\n") + `\n` +
+      `Earlier expectations\n` + direct.map((s) => `- **${s.name}**: ${s.january}`).join("\n") + `\n` +
+      `Earlier dependencies\n` + dependent.map((s) => `- **${s.name}**: ${s.january}`).join("\n") + `\n` +
+      `Confirm available fields and history with IT. The January scenario is archived under November 20 on the System Map.`,
     reasoning: "This answer reads the system inventory, not a live system. It lists what is marked as limited today and what the upgrades are expected to change. Nothing here was measured.",
     links: [{ label: "Open System Map", href: "/systems" }],
   };
@@ -110,7 +110,7 @@ export const needsPlan: Plan = async (ctx) => {
 export const tireMissingPlan: Plan = async (ctx) => {
   const r = await ctx.call<{ availableDays: number; installs: number; programShare: number }>("tmt.getTireHistory", { days: 365 });
   return {
-    answer: "I cannot compute tire cost per mile beyond 90 days. TMT history is limited until the January upgrade.",
+    answer: "I cannot compute tire cost per mile beyond 90 days. Our sample has 90 days of TMT history. Confirm how much the API and planned SQL views can supply.",
     reasoning: `Asked the maintenance system for a year of tire records. It returned ${r.data?.availableDays ?? 90} days and reported: "${r.message ?? ""}" Tire cost per mile needs the full life of a tire, so the number would be wrong if I computed it now.`,
     facts: { status: r.status },
   };

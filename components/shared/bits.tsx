@@ -126,10 +126,10 @@ export function DeniedCard({ denied }: { denied: DeniedInfo }) {
   return (
     <div data-testid="denied-card" className="rounded-lg border border-line-strong bg-panel-2 p-3 text-sm">
       <div className="flex items-center gap-2 font-semibold text-ink"><Lock aria-hidden className="h-4 w-4 text-muted" />Not available for your role</div>
-      <dl className="mt-2 space-y-1.5 text-ink-2">
-        <div><dt className="inline font-medium text-ink">What was asked: </dt><dd className="inline">{denied.asked}</dd></div>
-        <div><dt className="inline font-medium text-ink">Why not: </dt><dd className="inline">{denied.reason}</dd></div>
-        <div><dt className="inline font-medium text-ink">Who can approve access: </dt><dd className="inline">{denied.whoCanApprove}</dd></div>
+      <dl className="mt-3 space-y-2 text-ink-2">
+        <div><dt className="text-xs font-medium text-muted">Request</dt><dd>{denied.asked}</dd></div>
+        <div><dt className="text-xs font-medium text-muted">Reason</dt><dd>{denied.reason}</dd></div>
+        <div><dt className="text-xs font-medium text-muted">Access policy</dt><dd>{denied.whoCanApprove}</dd></div>
       </dl>
     </div>
   );

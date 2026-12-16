@@ -1,4 +1,6 @@
+import { payrollPlan } from "@/lib/agents/plans/money";
 import { runPlan } from "@/lib/agents/run";
+import { systemById } from "@/lib/config";
 import { getTool } from "@/lib/tools/registry";
 import type { Role } from "@/lib/tools/types";
 import { dayToDateStr } from "@/lib/time";
@@ -34,18 +36,22 @@ export async function inspectSource(id: string, role: Role) {
     role,
     trigger: tool.label,
     actor: "user",
-    plan: async ({ call }) => {
-      const result = await call<Record<string, unknown>>(id, samples[id]);
-      if (result.status === "denied")
+    plan: async (ctx) => {
+      // Finance, Ask and the source explorer use the same permission check.
+      if (id === "contpaqi.getPayrollSummary") return payrollPlan(ctx);
+      const result = await ctx.call<Record<string, unknown>>(id, samples[id]);
+      if (result.status === "denied") {
         return {
-          answer: result.message!,
+          answer: "The gateway blocked this read before it returned any records.",
           reasoning: "The gateway checked the selected role before reading any records.",
           denied: {
             asked: tool.label,
-            reason: result.message!,
-            whoCanApprove: "Only the CEO role can see department totals.",
+            reason: result.message ?? "This role lacks read access.",
+            whoCanApprove: "Check with the system owner.",
           },
         };
+      }
+      const source = systemById(tool.system);
       const fields = Object.entries(result.data ?? {}).map(([name, value]) => [
         name,
         Array.isArray(value)
@@ -56,7 +62,7 @@ export async function inspectSource(id: string, role: Role) {
       ]);
       return {
         answer: result.message ?? "Sample read complete. Expand the result preview to inspect individual records.",
-        reasoning: tool.description,
+        reasoning: source?.note ?? tool.description,
         table: { columns: ["Field", "Result"], rows: fields },
       };
     },

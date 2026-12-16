@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { config } from "@/lib/config";
 import { activeProposal, capacityTool, loadHubTrends, loadReturns, loadShop, proposeCapacity } from "@/lib/dispatch";
-import { capacityScenario, dieselImpact, returnExposure, spareLoads } from "@/lib/kpi/dispatch";
+import { capacityScenario, matchedHolds, dieselImpact, returnExposure, spareLoads } from "@/lib/kpi/dispatch";
 import { loadDashboard } from "@/lib/selectors";
 import { useApprovalsStore } from "@/lib/store/approvals";
 import { useAuditStore } from "@/lib/store/audit";
@@ -51,7 +51,15 @@ describe("dispatch planning", () => {
     expect(noShop.restored).toBe(0);
     expect(noShop.remaining).toBe(9);
   });
-  it("queues one simulated plan, complete with McLeod and TMT evidence, without changing the forecast", async () => {
+  it("only counts distinct shop units after reconciling hub, status and open loads", async () => {
+    const { workOrders: [hold] } = await scenario();
+    const v = { unit: hold.unit, hubId: hold.hubId, status: "in_shop" };
+    expect(matchedHolds([hold, hold], [v])).toEqual([hold]);
+    for (const positions of [[], [v, v], [{ ...v, currentLoadId: "L-20400" }], [{ ...v, hubId: "other" }], [{ ...v, status: "at_hub" }]]) {
+      expect(matchedHolds([hold], positions)).toEqual([]);
+    }
+  });
+  it("queues one simulated plan, complete with McLeod, TMT and Samsara evidence, without changing the forecast", async () => {
     const { points, short, workOrders } = await scenario();
     await expect(proposeCapacity(role, short, empty)).rejects.toThrow(/target/);
     const auto = capacityScenario(points, short, workOrders);
@@ -65,9 +73,9 @@ describe("dispatch planning", () => {
     const trace = useAuditStore.getState().traces[approval.traceId!];
     expect(trace.role).toBe(role);
     expect(trace.calls.map((c) => c.toolId)).toEqual([
-      "mcleod.getDriverAvailability", "mcleod.getDemandForecast", "tmt.getWorkOrders", capacityTool,
+      "mcleod.getDriverAvailability", "mcleod.getDemandForecast", "tmt.getWorkOrders", "samsara.getVehicleLocations", capacityTool,
     ]);
-    expect(trace.calls[3].status).toBe("queued_for_approval");
+    expect(trace.calls[4].status).toBe("queued_for_approval");
     expect(trace.calls.every((c) => c.simulated)).toBe(true);
     await expect(proposeCapacity("ceo", short, auto.selection)).rejects.toThrow(/already exists/);
     expect(useApprovalsStore.getState().approvals).toHaveLength(1);

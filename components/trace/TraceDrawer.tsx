@@ -2,7 +2,7 @@
 import { ArrowDown, Workflow, CheckCircle2, ChevronRight, CircleSlash, Clock, Hand, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
 import { AnswerTableView, DeniedCard, RichText, SimTag, SystemChip } from "@/components/shared/bits";
 import { Sheet } from "@/components/ui";
-import { actorName } from "@/lib/config";
+import { actorName, systemById } from "@/lib/config";
 import { roleLabel } from "@/lib/permissions";
 import { useAuditStore } from "@/lib/store/audit";
 import { useSession } from "@/lib/store/session";
@@ -27,7 +27,7 @@ function preview(v: unknown, depth = 0): unknown {
 }
 
 const STATUS: Record<ToolStatus, { label: string; cls: string; Icon: typeof CheckCircle2 }> = {
-  ok: { label: "Returned data", cls: "bg-good-soft text-good", Icon: CheckCircle2 },
+  ok: { label: "Sample returned", cls: "bg-good-soft text-good", Icon: CheckCircle2 },
   denied: { label: "Denied", cls: "bg-panel-2 text-ink border border-line-strong", Icon: CircleSlash },
   queued_for_approval: { label: "Held for approval", cls: "bg-accent-soft text-accent", Icon: Hand },
   degraded: { label: "Limited data", cls: "bg-warn-soft text-warn", Icon: TriangleAlert },
@@ -52,6 +52,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 function CallCard({ call, index }: { call: ToolResult<unknown>; index: number }) {
   const tool = getTool(call.toolId);
   const st = STATUS[call.status];
+  const note = systemById(call.system)?.note;
   return (
     <li data-testid="trace-call" className="rounded-lg border border-line bg-panel">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
@@ -69,13 +70,15 @@ function CallCard({ call, index }: { call: ToolResult<unknown>; index: number })
           <span>{tool?.label}</span>
           <span className="text-muted">· {tool?.access === "write" ? "write" : "read"} · {tool?.sensitivity === "restricted" ? "restricted" : "normal"} data</span>
         </div>
-        {tool && <p className="text-xs text-muted">{tool.description}</p>}
-        {call.message && <p className="rounded-md bg-panel-2 px-2.5 py-1.5 text-xs text-ink-2">{call.message}</p>}
-        <div>
-          <div className="text-[11px] font-medium text-muted">Arguments</div>
-          <pre className="mt-0.5 whitespace-pre-wrap wrap-anywhere rounded-md bg-panel-2 px-2.5 py-1.5 font-mono text-[11px] text-ink-2">{JSON.stringify(call.args ?? {})}</pre>
-        </div>
-        {call.data !== undefined && (
+        {(note || tool) && <p className="text-xs text-muted">{note ?? tool?.description}</p>}
+        {call.message && call.status !== "denied" && <p className="rounded-md bg-panel-2 px-2.5 py-1.5 text-xs text-ink-2">{call.message}</p>}
+        {call.status !== "denied" && (
+          <div>
+            <div className="text-[11px] font-medium text-muted">Arguments</div>
+            <pre className="mt-0.5 whitespace-pre-wrap wrap-anywhere rounded-md bg-panel-2 px-2.5 py-1.5 font-mono text-[11px] text-ink-2">{JSON.stringify(call.args ?? {})}</pre>
+          </div>
+        )}
+        {call.status !== "denied" && call.data !== undefined && (
           <details className="group">
             <summary className="flex list-none items-center gap-1 text-[11px] max-md:text-[13px] max-md:min-h-10 font-medium text-accent">
               <ChevronRight aria-hidden className="h-3 w-3 transition-transform group-open:rotate-90" />Result preview
@@ -96,6 +99,7 @@ function PermissionList({ trace }: { trace: Trace }) {
     <ul className="space-y-1.5">
       {rows.map((c) => {
         const tool = getTool(c.toolId);
+        const required = c.system === "contpaqi" ? "the Payroll role" : tool?.allowedRoles.map(roleLabel).join(" or ");
         const denied = c.status === "denied";
         const held = c.status === "queued_for_approval";
         return (
@@ -103,9 +107,9 @@ function PermissionList({ trace }: { trace: Trace }) {
             {denied ? <CircleSlash aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink" /> : held ? <Hand aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" /> : <ShieldCheck aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good" />}
             <span>
               <code className="font-mono text-xs text-ink">{c.toolId}</code>{" "}
-              {denied ? <>: <strong className="text-ink">denied</strong> for {roleLabel(trace.role)}. Allowed: {tool?.allowedRoles.map(roleLabel).join(", ")}.</>
-                : held ? <>: {roleLabel(trace.role)} may request it. <strong className="text-ink">Write action, held for a person.</strong></>
-                : <>: allowed for {roleLabel(trace.role)}{tool?.sensitivity === "restricted" ? " (restricted data)" : ""}.</>}
+              {denied ? <><strong className="text-ink">denied</strong> for {roleLabel(trace.role)}.{required && <> Requires {required}.</>}</>
+                : held ? <>requested by {roleLabel(trace.role)}. <strong className="text-ink">Held for review.</strong></>
+                : <>allowed for {roleLabel(trace.role)}{tool?.sensitivity === "restricted" ? " (restricted data)" : ""}.</>}
             </span>
           </li>
         );
@@ -165,7 +169,7 @@ export function TraceDrawer() {
             <div className="space-y-3 rounded-lg border border-line bg-panel-2 p-3.5">
               <RichText text={trace.answer} />
               {trace.denied && <DeniedCard denied={trace.denied} />}
-              {trace.table && <AnswerTableView table={trace.table} />}
+              {!trace.denied && trace.table && <AnswerTableView table={trace.table} />}
             </div>
           </Step>
         </div>

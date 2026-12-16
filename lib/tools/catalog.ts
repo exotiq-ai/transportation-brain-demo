@@ -1,7 +1,6 @@
 // The tool catalog: one definition per tool. Every `mock` reads the seeded world.
 // To connect a real system later, add a `live` function next to the `mock`.
 // Descriptions name the kind of data, not vendor endpoints.
-import { config } from "@/lib/config";
 import { getWorld } from "@/lib/data/world";
 import { DAY, HOUR, dateStrToDay, dayStart, dayToDateStr, weekOfDay } from "@/lib/time";
 import type { FuelTxn, Load, WorkOrder } from "@/lib/types";
@@ -203,7 +202,7 @@ export const catalog = [
   }),
   def<{ days?: number }, { requestedDays: number; availableDays: number; installs: number; programShare: number; avgCost: number; records: ReturnType<typeof getWorld>["tires"] }>({
     id: "tmt.getTireHistory", system: "tmt", label: "Read tire history",
-    description: "Simulated tire records: installs, source, cost, and tread. Limited to 90 days until the January upgrade.",
+    description: "Simulated tire records: installs, source, cost, and tread. This sample contains 90 days of history.",
     access: "read", sensitivity: "normal", allowedRoles: BOTH, requiresApproval: false,
     mock: async (input) => {
       const t = getWorld().tires;
@@ -285,24 +284,13 @@ export const catalog = [
     access: "read", sensitivity: "normal", allowedRoles: BOTH, requiresApproval: false,
     mock: async () => ({ inspections24mo: 612, vehicleOutOfServicePct: 14.2, driverOutOfServicePct: 2.1, crashes24mo: 9, note: "Simulated values. Not this carrier's public record." }),
   }),
-  def<{ period?: string }, { period: string; departments: { department: string; headcount: number; total: number }[]; note: string }>({
-    id: "contpaqi.getPayrollSummary", system: "contpaqi", label: "Read payroll summary",
-    description: "Simulated payroll data: totals by department for one pay period. Never per person.",
-    access: "read", sensitivity: "restricted", allowedRoles: ["ceo"], requiresApproval: false,
-    deniedReason: "Payroll is restricted. Your role does not include payroll, even as department totals. The CEO role can see department totals. Nobody sees individual pay through this system.",
-    mock: async () => {
-      const drivers = config.fleet.drivers;
-      return {
-        period: `${dayToDateStr(-19)} to ${dayToDateStr(-6)}`,
-        departments: [
-          { department: "Drivers", headcount: drivers, total: Math.round(drivers * 2890) },
-          { department: "Operations and dispatch", headcount: 38, total: 38 * 2510 },
-          { department: "Maintenance", headcount: 31, total: 31 * 2440 },
-          { department: "Administration", headcount: 22, total: 22 * 2760 },
-        ],
-        note: "Department totals only. Individual pay is never returned.",
-      };
-    },
+  def<Record<string, never>, never>({
+    id: "contpaqi.getPayrollSummary", system: "contpaqi", label: "Check payroll access",
+    description: "Simulated access check for the daily, read-only SQL copy of CONTPAQi Nóminas. The copy excludes identity numbers, salaries and bank details.",
+    // The registry denies both demo roles before invoking any adapter.
+    access: "read", sensitivity: "restricted", allowedRoles: [], requiresApproval: false,
+    deniedReason: "The daily, read-only SQL copy of CONTPAQi Nóminas requires the Payroll role, even for department totals.",
+    mock: async () => { throw new Error("This demo contains no payroll records."); },
   }),
   def<{ loadIds?: string[] }, { manifests: ManifestRow[] }>({
     id: "borderconnect.getManifestStatus", system: "borderconnect", label: "Read eManifest status",

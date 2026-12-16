@@ -33,7 +33,7 @@ export type Point = {
 export type Connection = {
   from: string;
   to: string;
-  style: "standard" | "via" | "sync" | "restricted" | "proposed";
+  style: "live" | "off" | "next" | "native" | "trial" | "standard" | "via" | "sync" | "restricted" | "proposed";
   direction: "right" | "up" | "down" | "left";
 };
 export const requests = [...config.systems.filter((s) => s.access === "not_connected").map((s) => s.id), "soundcloud"];

@@ -20,10 +20,10 @@ const access: Record<SystemConfig["access"], string> = {
 const descriptions: Record<string, string> = {
   mcp: "The Model Context Protocol server connects the source systems on the left to four desktop clients on the right. Each client also has its own set of office tools. Those connections are shown for context.",
   sync: "A scheduled process copies the Xpert Fuel compliance report into the local SQL database. Dispatch also reaches Xpert Fuel through McLeod.",
-  hr: "A CONTPAQ i payroll report feeds a local HR table. The simulated payroll tool exposes only department totals to the CEO.",
+  hr: "A CONTPAQ i payroll report feeds a local HR table. The December map limits the daily copy to Payroll. Both demo roles are excluded.",
   data: "The proposed data layer gives every workspace a common set of definitions. Deadhead uses the same calculation in the brief, Operations and chat.",
   gateway:
-    "The proposed gateway checks the role and records each call. The simulation denies payroll to the VP and sends eManifest requests to a person for review.",
+    "The proposed gateway checks the role and records each call. The simulation denies payroll to both demo roles and sends eManifest requests to a person for review.",
   ceo: "The proposed executive assistant gathers the director reports available to your role. Every answer links to its sources.",
   "p-owner": "The CEO can review all departments, approvals and audit records.",
   "p-leaders": "The VP sees Operations and its approval queue. Other departments and payroll are restricted.",

@@ -15,13 +15,17 @@ Open the [preview](https://transportation-brain-preview.netlify.app/) in Safari 
 
 ## Present
 
+- Open **System Map → Architecture → Dec 10** for the current diagram. **What changed** compares it with November 20. The green group contains 11 entries reported in production. The diagram describes access at the carrier. Every application read, decision and audit entry here is simulated.
+- Select **Trace a decision** to review Columbus capacity, then **Open capacity plan → Auto-balance → Queue for approval → Evidence**. The demo reconciles McLeod capacity and demand with TMT holds and Samsara status. An assumed early release always needs confirmation from Maintenance.
+- **Proposed OS** follows the planned internal service path. **Source explorer** separates restricted, indirect, unavailable, planned, requested and omitted sources. The older January scenario is under **Nov 20**.
+
 - Start at **CEO Brief**. Two decisions link directly to their supporting records. **Overnight report** shows all six findings and who owns them. Change roles to compare what belongs in Operations. Recorded decisions drop off the brief.
 - Select a unit in **Fleet map**, then open its photo. The same illustration travels with it in full screen and on the wall. The simulation reuses six tractor types. The unit number identifies the asset.
 - **Approvals** opens a spreadsheet on desktop. Select a range with the mouse or Shift and the arrow keys. Copy with Ctrl/Cmd+C and review a row with Enter. Cards are the initial phone view. Open a filing to compare the driver, tractor, load and crossing.
-- **System Map → Architecture** opens the supplied diagram. Use **Full screen**, drag to pan, zoom or trace the fuel path. Fit restores the overview. The diagram keeps the proposed connections separate from verified access.
+- In **Architecture** use **Full screen**, drag to pan, zoom or trace the fuel path. Fit restores the overview. On phones, use the two menus to follow one branch or select **Whole map**.
 - **Settings → Data maintenance** holds outstanding questions and their owners.
 
-Open the exported **TruckingOS.html** in a modern desktop browser. It contains the interface, fonts, sample data and map. No account, server or network is needed. The file is a public-style simulation with no access gate. It contains no secrets or customer exports.
+Open the exported **TruckingOS.html** in a modern desktop browser. It contains the interface, fonts, sample data and map. No account, server or network is needed. This file has no access gate. The default export contains synthetic data and a redrawn map.
 
 - Choose **Start demo** for a 15-step walkthrough. **Reset** restores the seeded morning and four original approval requests.
 - From **Fleet map**, select unit 4417 or choose **Wall mode** on a large screen. Click any story to inspect the related work. The timeline covers three hours either side of dispatch. Switch layers to see deadhead, next week’s staffing or service by hub.
@@ -43,6 +47,8 @@ pnpm dev
 ```
 
 Open [localhost:3000](http://localhost:3000). To build a fresh single-file copy run `pnpm portable`. The output lives at `output/TruckingOS.html`. The portable entry point in `scripts/portable` replaces Next routing with fragment URLs, uses production styles and includes the local map. No environment file is bundled.
+
+An explicitly private local export can include unredacted reference drawings. Pass the paths in `PRIVATE_DECEMBER_PNG` and `PRIVATE_NOVEMBER_PNG` only to `node scripts/portable/build.mjs`. The Original button then opens the selected drawing. Never distribute a private export publicly or commit the original images. The hosted build receives neither image.
 
 ```sh
 pnpm typecheck

@@ -121,10 +121,14 @@ function Planner({ d, short }: { d: Dashboard; short: CapacityPoint }) {
           </div>
         </div>
         <div>
-          <div className="flex items-center justify-between gap-1">
-            <h4 className="text-sm font-semibold">Model early releases</h4><SystemChip id="tmt" />
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <h4 className="text-sm font-semibold">Model early releases</h4>
+            <div className="flex gap-1.5"><SystemChip id="tmt" /><SystemChip id="samsara" /></div>
           </div>
-          <p className="mt-1 mb-3 text-xs text-muted">Assume shop clearance by Monday at {short.loadsPerDriver} loads per driver.</p>
+          <p data-testid="hold-match" className={cn("mt-1 mb-3 text-xs", data.workOrders.length === data.reported ? "text-muted" : "text-warn")}>
+            {data.workOrders.length} of {data.reported} shop units match Samsara.
+            {data.reported > data.workOrders.length && " Unmatched units are excluded."} Model {short.loadsPerDriver} loads per driver if cleared by Monday.
+          </p>
           <div className="divide-y divide-line rounded-lg border border-line">
             {plan.candidates.map((order) => {
               const checked = choices.units.includes(order.unit);

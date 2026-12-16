@@ -20,7 +20,7 @@ test("the guided demo runs start to finish, and reset restores the seeded state"
 
   // 1. Morning brief
   await expect(page.getByTestId("demo-step")).toHaveText("1");
-  await expect(page.getByTestId("brief-card")).toContainText("2 decisions for you");
+  await expect(page.getByTestId("brief-card")).toContainText("2 review scenarios");
   await expect(page.getByTestId("brief-card")).toContainText("L-20400");
   await expect(page.getByTestId("brief-card")).toContainText("86.9%");
   // 2. KPI row
@@ -77,7 +77,7 @@ test("the guided demo runs start to finish, and reset restores the seeded state"
   await expect(page.getByTestId("denied-card")).toBeVisible({ timeout: 30_000 });
   await expect(answered(page)).toHaveCount(1);
   await expect(page.getByTestId("nav-audit")).toHaveCount(0);
-  // System Map after January
+  // System Map opens on the latest revision
   await next(page);
   await expect(page).toHaveURL(/\/systems/);
   await expect(page.getByTestId("role-switcher")).toHaveValue("ceo");
@@ -143,6 +143,12 @@ test("honesty, consistency, roles, and the fallback", async ({ page }) => {
 
   // Requested systems are never shown as connected. Clicking a node opens its panel.
   await page.goto("/systems");
+  await expect(page.getByTestId("node-mcleod")).toContainText("Operations");
+  await expect(page.getByTestId("node-mcleod-finance")).toContainText("Admin only");
+  await expect(page.getByTestId("node-Grok")).toContainText("Unconfirmed");
+  await expect(page.getByTestId("node-borderconnect")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "View original diagram" })).toHaveCount(0);
+  await page.getByTestId("tab-november").click();
   for (const id of ["argus", "ryder", "cargado", "hotelengine"])
     await expect(page.getByTestId(`node-${id}`)).not.toContainText("Connected");
   await expect(page.getByTestId("node-mcleod")).toContainText("Upgrade in January");
@@ -183,7 +189,7 @@ test("honesty, consistency, roles, and the fallback", async ({ page }) => {
   await page.getByTestId("nav-home").click();
   await expect(page.getByTestId("exceptions").locator("> li")).toHaveCount(2);
   await expect(page.getByTestId("missing-data")).toHaveCount(0);
-  await page.getByRole("button",{name:"Overnight report"}).click();
+  await page.getByRole("button", { name: "Overnight report" }).click();
   await expect(page.getByTestId("overnight-list").locator("> li")).toHaveCount(6);
   await page.keyboard.press("Escape");
   await page.getByTestId("role-switcher").selectOption("vp_operations");
@@ -303,4 +309,41 @@ test("full screen tracking retains the unit and the system canvas can trace a so
   await expect(page.getByTestId("node-xpertfuel")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("map-fullscreen")).toHaveAccessibleName(/Full screen/);
+});
+
+test("the December map links the reported sources to a simulated weekly plan", async ({ page }) => {
+  await enter(page);
+  await page.goto("/systems");
+  const panel = page.getByTestId("system-panel");
+  await page.getByTestId("node-mcleod-finance").click();
+  await expect(panel).toContainText("Admin only");
+  await expect(panel.getByTestId("system-test")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("compare-maps").click();
+  await expect(panel).toContainText("11 production entries");
+  await expect(panel).toContainText("BorderConnect");
+  await panel.getByRole("button", { name: "Trace a capacity decision" }).click();
+  await expect(panel).toContainText("315 slots for 312 loads");
+  await expect(panel.getByTestId("pilot-result")).toContainText("105.1%");
+  await panel.getByTestId("pilot-open").click();
+  await expect(page.getByTestId("hold-match")).toContainText("3 of 3 shop units match Samsara");
+  await page.getByTestId("balance-plan").click();
+  await expect(page.getByTestId("coverage-projection")).toHaveText("105.1%");
+  await page.getByTestId("propose-capacity").click();
+  await expect(page.getByTestId("workforce-gap")).toContainText("Pending review");
+  await page.getByTestId("workforce-gap").getByRole("button", { name: "Evidence" }).click();
+  const trace = page.getByTestId("trace-drawer");
+  await expect(trace).toContainText("Samsara");
+  await expect(trace).toContainText("TMT");
+  await expect(trace).toContainText("McLeod");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/systems");
+  await expect(page.getByTestId("node-cloudflare")).toBeVisible();
+  await page.getByTestId("map-focus").selectOption("tmt-sql");
+  await expect(page.getByTestId("node-tmt-sql")).toBeVisible();
+  await expect(page.getByTestId("node-cloudflare")).toHaveCount(0);
+  await page.getByTestId("map-focus").selectOption("requested");
+  await expect(page.getByTestId("node-mcp")).toHaveCount(0);
+  await expect(page.getByTestId("node-cargado")).toBeVisible();
 });

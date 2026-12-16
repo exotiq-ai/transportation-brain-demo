@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { approvalRows, clipboardText, matchingRows } from "@/components/approvals/model";
 import { decideApproval, switchRole } from "@/lib/actions";
+import { underpricedPlan } from "@/lib/agents/plans/money";
 import { loadPricing, queuePrices } from "@/lib/agents/plans/pricing";
+import { runPlan } from "@/lib/agents/run";
 import { usd } from "@/lib/format";
 import { priceScenario } from "@/lib/kpi/pricing";
 import { resetDemo } from "@/lib/session";
@@ -16,6 +18,36 @@ const requests = (role: Role = "ceo") => approvalRows(
 beforeEach(async () => { await resetDemo(); });
 
 describe("approval inbox", () => {
+  it("keeps sample rates and unconfirmed filings identifiable during search, export and review", () => {
+    const rows = requests();
+    const scenarios = matchingRows(rows, "scenario", "", "", { key: "time", desc: false });
+    expect(scenarios.map(r => r.a.id).sort()).toEqual(["APR-102", "APR-103"]);
+    const exported = clipboardText(scenarios);
+    expect(exported).toContain("DAT is outside the production group");
+    expect(exported).toContain("BorderConnect integration is unconfirmed");
+    for (const row of scenarios) {
+      expect(decideApproval(row.a.id, "approved")).toContain("Nothing was sent");
+      const [reviewed] = approvalRows("ceo", [requests().find(r => r.a.id === row.a.id)!.a], {});
+      expect(reviewed.a.status).toBe("approved");
+      expect(reviewed.scenario).toEqual(row.scenario);
+    }
+  });
+
+  it("distinguishes sample benchmarks from an individual scenario in Ask", async () => {
+    for (const role of ["ceo", "vp_operations"] as const) {
+      const { result } = await runPlan({ role, actor: "rate_index_monitor", trigger: "Which lanes are underpriced?", plan: underpricedPlan, instant: true });
+      expect(result.answer).toContain("DAT sample only");
+      expect(result.table?.columns).toContain("Sample DAT");
+      if (role === "ceo") {
+        expect(result.answer).toContain("covers 2 of these");
+        expect(result.links?.some(l => l.href === "/approvals?review=APR-102")).toBe(true);
+      } else {
+        expect(result.answer).not.toContain("APR-102");
+        expect(result.links?.some(l => l.href.includes("/approvals"))).toBe(false);
+      }
+    }
+  });
+
   it("shows only supporting records for the requested action", async () => {
     const [swap, rate, manifest, card] = requests();
     expect(swap.evidence?.lines).toHaveLength(2);
@@ -42,6 +74,11 @@ describe("approval inbox", () => {
     const { id } = await queuePrices("ceo", ids, terms);
     const request = requests().find(r => r.a.id === id)!;
     expect(request.impact).toBe(`${usd(scenario.delta)} / yr`);
+    expect(request.scenario?.label).toContain("DAT · Sample rates");
+    expect(request.a.rationale).toContain("95% of sample DAT rates");
+    expect(request.a.rationale).toContain("80% of current volume");
+    for (const amount of [scenario.baseline, scenario.projected, scenario.cost])
+      expect(request.a.rationale).toContain(usd(amount));
     expect(request.evidence?.lines).toHaveLength(1);
     expect(request.a.risk).toBe("high");
   });

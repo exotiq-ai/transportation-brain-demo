@@ -32,7 +32,7 @@ const actions: Record<string, [string, string]> = {
   dat: ["Model contract rates", "/directors/pricing"],
   wex: ["Inspect flagged fills", "/directors/finance"],
   prepass: ["Compare tolls by unit", "/fleet?unit=4417"],
-  contpaqi: ["Open Finance", "/directors/finance"],
+  contpaqi: ["Check payroll access", "/directors/finance?tab=payroll"],
   borderconnect: ["Review draft L-20417", "/directors/crossborder?load=L-20417"],
   onprem_sql: ["Inspect cost per mile", "/directors/operations?tab=cost#kpis"],
 };
@@ -170,7 +170,7 @@ export function SourceExplorer({
   );
 }
 
-export function TryRead({ system, close }: { system: SystemConfig; close: () => void }) {
+export function TryRead({ system, close, via }: { system: SystemConfig; close: () => void; via?:string[] }) {
   const role = useSession((s) => s.role);
   const epoch = useSession((s) => s.epoch);
   const tools = reads.filter((t) => t.system === system.id);
@@ -194,7 +194,7 @@ export function TryRead({ system, close }: { system: SystemConfig; close: () => 
   const path = actions[system.id];
   const available =
     path && (role === "ceo" || path[1].startsWith("/directors/operations") || path[1].startsWith("/fleet"));
-  const route = sourcePath(system.id);
+  const route = via ?? sourcePath(system.id);
   return (
     <div className="space-y-3 border-b border-line p-5">
       {!tools.length ? (

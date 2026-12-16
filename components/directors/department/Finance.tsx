@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ApprovalCard } from "@/components/approvals/ApprovalCard";
-import { AnswerTableView, DeniedCard, RichText, StatusBadge, SystemChip } from "@/components/shared/bits";
+import { DeniedCard, StatusBadge, SystemChip } from "@/components/shared/bits";
 import { useCompact } from "@/components/shared/useCompact";
 import { Card, SectionTitle, SegTabs, Skeleton } from "@/components/ui";
 import { config } from "@/lib/config";
@@ -132,7 +132,7 @@ function CardReview({ view, unit }: { view: View; unit: string | null }) {
         {currentUnit && <>
           <dl className="mb-4 space-y-2">
             <DetailRow label="Fuel purchases">{usd2(sum(receipts, receiptTotal))}</DetailRow>
-            {toll && <DetailRow label="PrePass tolls">{usd(toll.tolls)}</DetailRow>}
+            {toll && <DetailRow label="Sample tolls">{usd(toll.tolls)}</DetailRow>}
           </dl>
           <MapLink unit={currentUnit} />
         </>}
@@ -220,25 +220,17 @@ function Spending({ view }: { view: View }) {
 }
 
 function Payroll() {
-  const compact = useCompact("(max-width: 1023px)");
   const { data } = useData("desk:payroll", readPayroll);
   if (!data) return <Skeleton className="h-48" />;
   return (
-    <Card className="space-y-4 p-5">
-      <SectionTitle title="Department payroll" sub="CONTPAQ i · Restricted to CEO" right={<TraceButton id={data.id} label="Payroll source" />} />
-      {data.denied ? <DeniedCard denied={data.denied} /> : <>
-        <RichText text={data.answer} />
-        {data.table && (compact ? (
-          <ul className="divide-y divide-line border-t border-line">
-            {data.table.rows.map(([name, count, total]) => (
-              <li key={name} className="flex items-center justify-between gap-3 py-3 text-[15px] font-medium">
-                <div>{name}<p className="mt-0.5 text-[13px] font-normal text-muted">{count} employees</p></div>
-                <span>{total}</span>
-              </li>
-            ))}
-          </ul>
-        ) : <AnswerTableView table={data.table} />)}
-      </>}
+    <Card className="space-y-4 p-4 lg:p-5">
+      <SectionTitle title="Payroll access" sub="CONTPAQi Nóminas" right={<TraceButton id={data.id} label="View access check" />} />
+      {data.denied ? (
+        <>
+          <DeniedCard denied={data.denied} />
+          <p className="text-sm leading-relaxed text-muted">{data.reasoning}</p>
+        </>
+      ) : <p className="text-sm text-muted">Unable to verify payroll access. No records are available.</p>}
     </Card>
   );
 }
@@ -246,24 +238,24 @@ function Payroll() {
 export function Finance({ director }: Props) {
   const compact = useCompact("(max-width: 1023px)");
   const params = useSearchParams();
-  const [tab, setTab] = useState(params.get("tab") === "spending" ? "spending" : "review");
+  const [tab, setTab] = useState(params.get("tab") === "payroll" ? "payroll" : params.get("tab") === "spending" ? "spending" : "review");
   const { data } = useData("desk:finance", financeDesk);
   const v = data?.view;
   return (
-    <Desk director={director} traceId={data?.traceId} sub="Review fuel exceptions, operating costs and department payroll.">
+    <Desk director={director} traceId={data?.traceId} sub="Review fuel exceptions, operating costs and payroll access.">
       {v && <>
         <Metrics items={[
           ["Cost per mile", usd2(v.costs.cpm), `MTD · ${usd2(config.kpis.costPerMile.baseline)} baseline`, v.costs.cpm > config.kpis.costPerMile.baseline ? "warn" : undefined],
           ["Fuel spend", usd(v.fuel.summary.spend), `${num(v.fuel.summary.transactions)} receipts · 7 days`],
           [compact ? "Fuel compliance" : "Fuel plan compliance", pct(v.compliance), compact ? "Xpert Fuel · fleet" : "Xpert Fuel · fleet average"],
-          ["Tolls", usd(v.tolls.totalTolls), "PrePass · 7 days"],
+          ["Tolls", usd(v.tolls.totalTolls), "Sample PrePass · 7 days"],
         ]} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SegTabs label="Finance view" value={tab} onChange={setTab} tabs={[
             { id: "review", label: "Card review" }, { id: "spending", label: "Spending" }, { id: "payroll", label: "Payroll" },
           ]} />
           <span className="hidden items-center gap-1.5 text-xs text-muted lg:inline-flex">
-            {tab === "payroll" ? <><LockKeyhole size={13} />Department totals only</> : <><CalendarDays size={13} />Fuel and tolls · {dayLabel(-7)} – {dayLabel(-1)}</>}
+            {tab === "payroll" ? <><LockKeyhole size={13} />Payroll role required</> : <><CalendarDays size={13} />Fuel and tolls · {dayLabel(-7)} – {dayLabel(-1)}</>}
           </span>
         </div>
         <div hidden={tab !== "review"}><CardReview view={v} unit={params.get("unit")} /></div>

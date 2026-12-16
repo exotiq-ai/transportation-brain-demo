@@ -5,7 +5,7 @@ export interface DemoStep {
   target: string;
   where: string;
   narration: string;
-  action?: "open_top_exception" | "ask_underpriced" | "vp_payroll" | "january";
+  action?: "open_top_exception" | "ask_underpriced" | "vp_payroll";
 }
 export const demoSteps: DemoStep[] = [
   {
@@ -58,7 +58,7 @@ export const demoSteps: DemoStep[] = [
     route: "/ask",
     target: "ask-panel",
     where: "Ask the Brain",
-    narration: "Six lanes beat the service target. See what matching market rates could earn.",
+    narration: "Six lanes beat the service target. Try a price comparison using sample DAT rates.",
     action: "ask_underpriced",
   },
   {
@@ -73,7 +73,7 @@ export const demoSteps: DemoStep[] = [
     target: "manifest",
     where: "Cross-border",
     narration:
-      "Compare dispatch, driver assignment and filing status. A complete draft still needs a person to review it.",
+      "Rehearse a customs review using dispatch, driver and draft records. BorderConnect access is unconfirmed.",
   },
   {
     route: "/approvals",
@@ -93,8 +93,7 @@ export const demoSteps: DemoStep[] = [
     target: "system-map",
     where: "System Map",
     narration:
-      "Expand Architecture to trace connections. The January view separates expected upgrades from requests.",
-    action: "january",
+      "Compare the two maps. Trace a decision shows how McLeod, Samsara and TMT could support a weekly capacity check.",
   },
   {
     route: "/settings",
