@@ -38,6 +38,10 @@ describe("brief escalation and reconciliation", () => {
     expect(calls[0].title).toContain("L-20400 at Laredo");
     expect(calls[1].context).toContain("86.9%");
     expect(calls[1].measure).toBe("+$1.11M/yr");
+    const report = findings.find(f => f.decision?.id === "APR-102")!.flag.summary;
+    expect(report).toContain("2 of 6 lanes");
+    expect(report).toContain("$1.11 million");
+    expect(report).not.toContain("$2.64 million");
     const rows = approvalRows("ceo", state.approvals, useAuditStore.getState().traces);
     expect(rows.find((r) => r.a.id === "APR-102")?.evidence?.note).toContain("86.9%");
   });

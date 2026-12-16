@@ -48,7 +48,7 @@ export async function runOvernight(): Promise<Brain> {
 
   const d = dead.result.facts as { fleetPct: number; hub: string; hubPct: number; cost: number; customer?: string; oldDay?: string; newDay?: string; lanes: string[] };
   const w = work.result.facts as { fleet: number; hub?: string; hubPct?: number; timeOff?: number; trucksInShop?: number; gapLoads?: number };
-  const p = price.result.facts as { count: number; total: number };
+  const p = price.result.facts as { count: number; total: number; proposed: number; proposedDelta?: number };
   const c = cost.result.facts as { cpm: number; topCategory: string; dieselNow: number; dieselPrev: number; hub: string };
   const b = border.result.facts as { drafted: number; loadId?: string };
   const k = config.kpis;
@@ -62,15 +62,18 @@ export async function runOvernight(): Promise<Brain> {
   if (w.hub) {
     ex({ directorSlug: "operations", agentId: "capacity_planner", severity: sev(kpiStatus("workforce105", w.hubPct ?? 0)), kpi: "Workforce 105", systems: ["mcleod", "tmt"], traceId: work.trace.id,
       title: `${w.hub} projects to ${pct(w.hubPct ?? 0)} next week`,
-      summary: `Target is ${k.workforce105.target}%. ${w.timeOff} drivers on time off and ${w.trucksInShop} trucks in the shop. ${w.gapLoads} slots below the ${k.workforce105.target}% capacity target.` }, work.trace);
+      summary: `${w.timeOff} drivers off and ${w.trucksInShop} trucks in the shop. The gap to ${k.workforce105.target}% is ${w.gapLoads} slots.${(w.hubPct ?? 0) >= 100 ? " Booked loads are covered." : ""}` }, work.trace);
   }
   ex({ directorSlug: "finance", agentId: "cost_per_mile", severity: sev(kpiStatus("costPerMile", c.cpm)), kpi: "Cost per mile", systems: ["onprem_sql", "wex", "eia", "tmt"], traceId: cost.trace.id,
     title: `Cost per mile is $${c.cpm.toFixed(2)} month to date`,
     summary: `Baseline is $${k.costPerMile.baseline.toFixed(2)}. Diesel is up from $${c.dieselPrev.toFixed(2)} to $${c.dieselNow.toFixed(2)} a gallon. ${c.hub} empty miles are the second driver.` }, cost.trace);
+  const quoteScope = p.proposed && p.proposedDelta !== undefined
+    ? `The request covers ${p.proposed} of ${p.count} lanes. At current volume, those quotes would add about ${usdRound(p.proposedDelta)} in annual revenue.`
+    : "No quotes are awaiting review.";
   if (p.count) {
     ex({ directorSlug: "pricing", agentId: "rate_index_monitor", severity: "medium", kpi: "Rate index", systems: ["mcleod", "dat"], traceId: price.trace.id,
       title: `${p.count} premium lanes are priced under market`,
-      summary: `On-time above ${k.premiumLane.minOnTime}%, rate index below ${k.premiumLane.maxRateIndex}. Repricing to market is worth about ${usdRound(p.total)} a year.` }, price.trace);
+      summary: quoteScope }, price.trace);
   }
   if (b.loadId) {
     ex({ directorSlug: "crossborder", agentId: "emanifest_prep", severity: "medium", kpi: "Manifests on time", systems: ["borderconnect", "mcleod"], traceId: border.trace.id,
@@ -97,7 +100,7 @@ export async function runOvernight(): Promise<Brain> {
     { directorSlug: "operations", trace: dead.trace, text: `Fleet deadhead ran ${pct(d.fleetPct)} over the last 7 days against your ${pct(k.deadhead.target)} target. ${d.hub} is the reason, at ${pct(d.hubPct)}: ${d.customer ?? "a customer"} moved its pickups from ${d.oldDay} to ${d.newDay}, and ${d.lanes.length} outbound lanes came back empty.` },
     ...(w.hub ? [{ directorSlug: "operations", trace: work.trace, text: `${w.hub} projects to ${pct(w.hubPct ?? 0)} of demand next week, short of Workforce 105, with ${w.timeOff} drivers on time off and ${w.trucksInShop} trucks in the shop.` }] : []),
     { directorSlug: "finance", trace: cost.trace, text: `Cost per mile is $${c.cpm.toFixed(2)} month to date against the $${k.costPerMile.baseline.toFixed(2)} baseline. ${c.topCategory} is the main driver, with diesel up to $${c.dieselNow.toFixed(2)} a gallon.` },
-    ...(p.count ? [{ directorSlug: "pricing", trace: price.trace, text: `${p.count} lanes run above ${k.premiumLane.minOnTime}% on time but are priced under ${k.premiumLane.maxRateIndex}% of market. Repricing them is worth about ${usdRound(p.total)} a year.` }] : []),
+    ...(p.count ? [{ directorSlug: "pricing", trace: price.trace, text: `${p.count} lanes run above ${k.premiumLane.minOnTime}% on time but are priced under ${k.premiumLane.maxRateIndex}% of market. ${quoteScope}` }] : []),
     { directorSlug: "finance", trace: ff.flagged ? fuel.trace : undefined, text: `${ff.flagged ? "One fuel card is worth a look. " : ""}${pendingCount} decisions were pending at briefing time.` },
   ];
   const briefId = "trace_brief";

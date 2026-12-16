@@ -46,6 +46,19 @@ describe("approval inbox", () => {
     expect(request.a.risk).toBe("high");
   });
 
+  it("forms a multi-lane total from the original quotes even if the display table is unavailable", async () => {
+    const { book } = await loadPricing("ceo");
+    const ids = book.lanes.slice(2).map(l => l.laneId);
+    const terms = { marketPct: 105, retainedPct: 82 };
+    const model = priceScenario(book, ids, terms);
+    const { id, traceId } = await queuePrices("ceo", ids, terms);
+    const traces = useAuditStore.getState().traces;
+    const rows = approvalRows("ceo", useApprovalsStore.getState().approvals, {
+      ...traces, [traceId]: { ...traces[traceId], table: undefined },
+    });
+    expect(rows.find(r => r.a.id === id)?.impact).toBe(`${model.delta > 0 ? "+" : ""}${usd(model.delta)} / yr`);
+  });
+
   it("sorts, filters and copies a bounded rectangular selection in display order", () => {
     const sorted = matchingRows(requests(), "", "", "", { key: "risk", desc: false });
     expect(sorted.map(r => r.a.risk)).toEqual(["high", "medium", "medium", "low"]);

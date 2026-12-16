@@ -22,20 +22,30 @@ export const underpricedPlan: Plan = async (ctx) => {
   const total = sum(under, (u) => u.annualValue);
   const k = config.kpis.premiumLane;
 
+  let proposed = 0;
+  let proposedDelta: number | undefined;
   if (ctx.propose && under.length) {
     const top = under.slice(0, 2);
     const changes = top.map((u) => ({ laneId: u.laneId, lane: u.lane, currentRate: u.revenuePerMile, proposedRate: Math.round(u.marketRate * 100) / 100 }));
     const estimate = quoteImpact(quoteBasis(rows), changes);
     const effect = estimate ? ' At unchanged volume, the quoted rates would add about ' + usdRound(estimate.delta) + ' in annual sales.' : '';
-    await ctx.call("mcleod.proposeRateChange", { changes }, {
+    const request = await ctx.call("mcleod.proposeRateChange", { changes }, {
       approval: { directorSlug: "pricing", risk: "medium", retainedPct: 100, rationale: `These ${top.length} lanes run above ${k.minOnTime}% on time and are priced below ${k.maxRateIndex}% of market.` + effect },
     });
+    if (request.approvalId) {
+      proposed = changes.length;
+      proposedDelta = estimate?.delta;
+    }
   }
   const approval = pending((t) => t === "mcleod.proposeRateChange");
+  const queued = (approval?.args as { changes?: { laneId: string; proposedRate: number }[] } | undefined)?.changes;
+  const estimate = queued && quoteImpact(quoteBasis(rows), queued, approval?.retainedPct);
   const answer = under.length
     ? `**${under.length} lanes** run above ${k.minOnTime}% on time and are priced below ${k.maxRateIndex}% of the market rate. You are delivering premium service at a discount on these.\n` +
       `Repricing all ${under.length} to market is worth about **${usdRound(total)} a year** at unchanged volume, before rounding quotes to cents.\n` +
-      (approval && ctx.role === "ceo" ? `A rate change is waiting for your approval (${approval.id}).` : "")
+      (approval && queued && estimate && ctx.role === "ceo"
+        ? `**${approval.id}** covers ${queued.length} of these ${under.length} lanes. At ${approval.retainedPct ?? 100}% of volume, the estimated annual revenue change is ${usd(estimate.delta)}.`
+        : "")
     : "No lane currently meets both tests: above 98% on time and below 92% of market.";
   return {
     answer,
@@ -46,7 +56,7 @@ export const underpricedPlan: Plan = async (ctx) => {
       rows: under.map((u) => [u.lane, pct(u.onTime4wk), `$${u.revenuePerMile.toFixed(2)}`, `$${u.marketRate.toFixed(2)}`, u.rateIndex.toFixed(1), usd(Math.round(u.annualValue / 1000) * 1000)]),
     } : undefined,
     links: ctx.role === "ceo" ? [{ label: "Model a rate change", href: "/directors/pricing" }, { label: "Open approvals", href: "/approvals" }] : [{ label: "Open lane table", href: "/directors/operations#lanes" }],
-    facts: { count: under.length, total, lanes: under.map((u) => u.lane) },
+    facts: { count: under.length, total, proposed, proposedDelta, lanes: under.map((u) => u.lane) },
   };
 };
 

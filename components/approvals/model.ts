@@ -1,7 +1,7 @@
 import { actorName, config, directorBySlug, systemById } from "@/lib/config";
 import { num, pct, usd, usd2 } from "@/lib/format";
 import { emptyMileCost, sum } from "@/lib/kpi";
-import { fourWeekPeriods, quoteBasis, quoteImpact } from "@/lib/kpi/linehaul";
+import { quoteBasis, quoteImpact } from "@/lib/kpi/linehaul";
 import { visibleTo } from "@/lib/permissions";
 import { formatDate, formatDateTime, formatTime } from "@/lib/time";
 import type { FuelResult, LaneSummaryRow, LoadRow, ManifestRow, VehiclePosition } from "@/lib/tools/catalog";
@@ -80,30 +80,22 @@ function present(a: Approval, trace?: Trace): Request {
   if (a.toolId === "mcleod.proposeRateChange" && p.changes?.length) {
     const quotes = p.changes;
     const rows = source<{ rows: LaneSummaryRow[] }>(trace, "mcleod.getLaneSummary")?.rows ?? [];
-    const terms = quoteImpact(quoteBasis(rows), quotes, a.retainedPct);
-    const miles = quotes.map(q => sum(rows.filter(r => r.laneId === q.laneId), r => r.loadedMiles));
-    // User-generated scenarios already include volume loss. Preserve those amounts
-    // instead of projecting every request at 100% retention.
-    const annualColumn = trace?.table?.columns.indexOf("Annual change") ?? -1;
-    const projected = quotes.map((q, i) => {
-      if (annualColumn === -1) return miles[i] ? (q.proposedRate - q.currentRate) * miles[i] * fourWeekPeriods : NaN;
-      const amount = trace?.table?.rows.find(row => row[0] === q.lane)?.[annualColumn];
-      return amount === undefined ? NaN : Number(String(amount).replace(/[$,]/g, ""));
-    });
-    const delta = sum(projected, n => n);
-    const precise = Number.isFinite(delta);
+    // Calculate from the evidence once. A displayed currency string has lost its cents.
+    const basis = quoteBasis(rows);
+    const terms = quoteImpact(basis, quotes, a.retainedPct);
+    const projected = quotes.map(q => quoteImpact(basis, [q], a.retainedPct)?.delta);
     return {
       ...request, title: `Reprice ${quotes.length} contract lane${quotes.length === 1 ? "" : "s"}`,
       detail: quotes.length === 2 && quotes[0].lane.split(" to ").reverse().join(" to ") === quotes[1].lane
         ? quotes[0].lane.replace(" to ", " ↔ ") : quotes.map(q => direction(q.lane)).join(" · "),
-      impact: precise ? `${money(delta)} / yr` : `${quotes.length} rate changes`,
-      context: precise ? "Est. linehaul revenue" : "Quoted per loaded mile",
+      impact: terms ? `${money(terms.delta)} / yr` : `${quotes.length} rate changes`,
+      context: terms ? "Est. linehaul revenue" : "Quoted per loaded mile",
       caution: "Higher quotes can reduce bookings. Review the volume assumption before changing contract rates.",
       evidence: {
         heading: "Contract → proposed rate",
         lines: quotes.map((q, i) => ({
           name: direction(q.lane), sub: `${usd2(q.currentRate)} → ${usd2(q.proposedRate)} / loaded mi`,
-          value: precise ? `${money(projected[i])} / yr` : "",
+          value: terms && projected[i] !== undefined ? `${money(projected[i])} / yr` : "",
         })),
         note: terms
           ? `At ${a.retainedPct ?? 100}% of current volume. Revenue breaks even at ${pct(terms.retention)} retention. This estimate excludes costs.`
